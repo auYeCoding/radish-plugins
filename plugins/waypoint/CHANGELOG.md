@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-09
+
 ### Added
 
 - `frontend-skeleton`: a new skill, invoked only with `/waypoint:frontend-skeleton`, that builds the engineering skeleton of a freshly scaffolded React, Vue, or Nuxt frontend (Vite single-page app, Electron renderer, Next.js, Nuxt). It detects the structure, settles the engineering choices, sets up directories and module boundaries, the three design-token layers aligned with the UI library's variable names, light, dark, and system themes, i18n (react-i18next with ICU messages, vue-i18n, or `@nuxtjs/i18n`), and an accessibility baseline, then installs lint guardrails and a project rules file at `.claude/rules/frontend.md`. Visual design is handed to `ui-ux-pro-max`, the agent's built-in frontend design skill, or to you as a list. Progress is kept in `.claude/frontend-skeleton.json`, so an interrupted run resumes where it stopped.
@@ -389,7 +391,8 @@ This release reworks `project-navigator` and is not compatible with projects ini
 - `repo-init` skill: initializes a Git repository with fully commented `.gitignore`, `.editorconfig`, and `.gitattributes` files based on the detected stack, and asks for confirmation of the tracked files.
 - Detailed guides for each skill in Simplified Chinese and English, under `docs/`.
 
-[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.2.0...HEAD
+[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.3.0...HEAD
+[2.3.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.3.0
 [2.2.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.2.0
 [2.1.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.1.0
 [2.0.2]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.0.2
