@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-10
+
 ### Added
 
 - `project-navigator`: standalone tasks. `/waypoint:project-navigator task <requirement>` turns one requirement into a task without intake: no requirements file, roadmap, milestones, or walking skeleton, but the same plan, background implementation, independent review, single decision, and commit as a slice. The first use initializes the project and registers the project settings once. In a project with a roadmap, tasks can be raised between slices once the skeleton has passed; they do not enter the roadmap, and a requirement that would change the requirements file goes through a requirement change instead. Tasks are listed at the end of `.navigator/roadmap.md`.
@@ -399,7 +401,8 @@ This release reworks `project-navigator` and is not compatible with projects ini
 - `repo-init` skill: initializes a Git repository with fully commented `.gitignore`, `.editorconfig`, and `.gitattributes` files based on the detected stack, and asks for confirmation of the tracked files.
 - Detailed guides for each skill in Simplified Chinese and English, under `docs/`.
 
-[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.3.0...HEAD
+[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.4.0...HEAD
+[2.4.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.4.0
 [2.3.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.3.0
 [2.2.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.2.0
 [2.1.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.1.0
