@@ -243,6 +243,12 @@ The hook recognizes the orchestrator session by the orchestrator marker in the s
 
 When the executor subagent writes files in the background, in the default permission mode the write confirmations pop up in the orchestrator session. A slice often writes many files, so during implementation you can switch the session to "Accept edits" (file edits are accepted automatically). Whether to switch is up to you.
 
+## Upgrading from 2.3.0 and earlier
+
+The 2.4.0 state file adds standalone tasks, and its schema version goes from 6 to 7. Records written by 2.0.0 to 2.3.0 are upgraded automatically when read; no archive is needed, and work continues as usual.
+
+The upgrade is one-way: once 2.4.0 has saved the state, 2.3.0 and earlier treat it as old records, offer to archive it, and their hook stops taking effect. When the same project is used on several machines, update the plugin on every one of them, and do not agree when an older version offers to archive.
+
 ## Upgrading from 1.x
 
 2.0.0 is an incompatible redesign: the unit of work changed from the work order to the slice, and the records have a completely different structure. It does not read 1.x records and does not migrate them.

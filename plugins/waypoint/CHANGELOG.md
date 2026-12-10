@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `project-navigator`: the state schema is now 7. State written by 2.0.0 to 2.3.0 is upgraded when read, so existing projects need no archive.
+- `project-navigator`: the state schema is now 7. State written by 2.0.0 to 2.3.0 is upgraded when read, so existing projects need no archive. The upgrade is one-way: once 2.4.0 saves the state, 2.3.0 and earlier treat it as old records, so update the plugin on every machine that works on the project, and decline the archive prompt if an older version shows it.
 
 ## [2.3.0] - 2026-12-09
 

@@ -320,6 +320,20 @@ The same C++ reverse-engineering project: the slice file and 6 transcript files 
 
 Hence the registration conditions, "not handled", narrowing, the rework limit, and the findings-file rules; see "Slices and review" and "Open issues".
 
+### Smoke test of standalone tasks in 2.4.0 (Windows 10, 2026-12-10)
+
+In a temporary repository, `claude -p --plugin-dir` with `--continue` was run twice through "change the output of src/main.js from hi to hello":
+
+| Point to verify                         | Finding                                                                                                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invoking with `task` when uninitialized | Asks only whether to initialize, does not enter intake, writes no requirements file; after initialization it first asks for the verification mode and registers the settings, then creates the task                  |
+| Task file                               | Created at `.navigator/slices/0001-<slug>.md` with the summary line "单独任务" (standalone task); the first line of "目标" (goal) quotes the requirement verbatim                                                    |
+| Implementation and review               | Dispatches the executor subagent in the background and the reviewer subagent after hand-in; with `manual` verification it asks the user to run it, and passes after the user confirms                                |
+| After the pass                          | The next action in `status` is to wait for a new requirement, without pushing intake                                                                                                                                 |
+| Limitation of headless mode             | In later turns, `project-navigator` commands and `git commit` require approval (the skill's `allowed-tools` applies only to the invoking turn, and the temporary repository is untrusted); unrelated to this feature |
+
+Not verified in a real session: the choice between splitting the task and switching to intake; a standalone task in a project with intake (covered only by automated tests); behavior in the desktop app.
+
 ## Pre-release manual tests
 
 In a temporary repository, confirm each item with `claude --plugin-dir ./plugins/waypoint`:
