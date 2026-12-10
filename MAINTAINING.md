@@ -13,6 +13,7 @@
 | 技能的 `description`                           | 重新手动测试自动触发 (见 [发版前手动测试](#发版前手动测试))                                       |
 | `shared/punctuation.md`                        | 所有技能都会受影响, 都要测试                                                                      |
 | `project-navigator` 的规格, 运行脚本或规则文件 | 见 [project-navigator 维护文档](plugins/waypoint/docs/project-navigator-maintaining.md#修改流程)  |
+| `frontend-skeleton` 的框架选择                 | 只改 `references/frameworks.md`; 其它参考文件与文档链接到它, 不重复写                             |
 | 新增技能                                       | 见 [新增技能](#新增技能)                                                                          |
 | 新增插件                                       | 见 [新增插件](#新增插件)                                                                          |
 | 插件的对外表现                                 | 发版: 提升 `plugin.json` 中的 `version`, 否则用户收不到更新                                       |
@@ -71,6 +72,9 @@
 - **`commit-message` 不调用 `repo-init`, 也不执行 `git init`**, 只提示用户先初始化.
 - **`SKILL.md` 不设置 `allowed-tools`.** 只读的 git 命令本来就免确认; `git add`, `git commit`, `git push` 保留权限确认, 作为误触发时的安全网. 唯一的例外是 `project-navigator`, 原因见它的 [维护文档](plugins/waypoint/docs/project-navigator-maintaining.md#设计决策).
 - **`project-navigator` 的设计决策与排查手册写在它自己的维护文档中**, 修改它之前先读 [project-navigator 维护文档](plugins/waypoint/docs/project-navigator-maintaining.md).
+- **`frontend-skeleton` 的 hook 放在插件级, 以项目清单为开关.** `hooks.json` 中的 hook 在项目没有 `.claude/frontend-skeleton.json` 时立即结束, 所以不向用户项目复制脚本, hook 随插件升级. 真正卡住违规的是项目自己的 ESLint, 没装插件的队友与 CI 同样受约束.
+- **`frontend-skeleton` 的规则写进带 `paths` 的 `.claude/rules/frontend.md`, 不写 `CLAUDE.md`.** Claude Code 在读写匹配的文件时自动加载它, 不需要注入用的 hook. 规则文字只在模板 `assets/frontend-rules.md` 中维护.
+- **`frontend-skeleton` 只能显式调用 (`disable-model-invocation`), 按清单中的 `progress.step` 续做.** 它是一个带确认点, 会安装依赖的长流程, 不能自行启动; 做到哪一步由清单记录, 不靠对话.
 - **提交消息经标准输入以 UTF-8 传给 `git commit -F -`.** Windows PowerShell 5.1 的管道默认不是 UTF-8, 需先设置 `$OutputEncoding`, 否则中文会乱码.
 - **提交消息严禁任何署名 trailer**, 这条规则不接受用户豁免.
 
@@ -152,15 +156,17 @@
 
 仓库迁移或改名时, 以下位置需要逐一替换. 可以用编辑器全局搜索确认没有遗漏.
 
-| 名称                                 | 出现位置                                                                                                                                                                                             |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 仓库地址 `auYeCoding/radish-plugins` | 两份根 README (徽章与链接), `CONTRIBUTING.md`, `SECURITY.md`, `package.json`, `plugin.json` 的 `homepage` 与 `repository`, `.github/ISSUE_TEMPLATE/` 下的文件, PR 模板                               |
-| 用户名 `auYeCoding`                  | `marketplace.json` 的 `owner`, `plugin.json` 的 `author`, `.github/CODEOWNERS`, `LICENSE`                                                                                                            |
-| 市场名 `radish-plugins`              | `marketplace.json` 的 `name`, README 中的安装, 更新与卸载命令, `CONTRIBUTING.md` 的本地测试, 横幅源文件                                                                                              |
-| 插件名 `waypoint`                    | `marketplace.json`, `plugin.json`, README 的插件表, 命令与版本徽章地址, `CONTRIBUTING.md` 的示例, issue 模板的示例, 横幅源文件, `project-navigator` 守卫中的子代理与技能名 (`runtime/lib/guard.mjs`) |
-| 状态目录名 `.navigator`              | `project-navigator` 的 `runtime/lib/paths.mjs` (含归档目录名 `.navigator-1.x`), 放行规则 (`runtime/lib/settings.mjs`), 参考文件与文档                                                                |
-| 命令名 `project-navigator`           | 插件的 `bin/project-navigator` 与 `bin/project-navigator.cmd`, `runtime/lib/paths.mjs` 的 `COMMAND_NAME`, 放行规则, `SKILL.md` 的 `allowed-tools` 与参考文件                                         |
-| 行为准则联系邮箱                     | `CODE_OF_CONDUCT.md`                                                                                                                                                                                 |
+| 名称                                  | 出现位置                                                                                                                                                                                             |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 仓库地址 `auYeCoding/radish-plugins`  | 两份根 README (徽章与链接), `CONTRIBUTING.md`, `SECURITY.md`, `package.json`, `plugin.json` 的 `homepage` 与 `repository`, `.github/ISSUE_TEMPLATE/` 下的文件, PR 模板                               |
+| 用户名 `auYeCoding`                   | `marketplace.json` 的 `owner`, `plugin.json` 的 `author`, `.github/CODEOWNERS`, `LICENSE`                                                                                                            |
+| 市场名 `radish-plugins`               | `marketplace.json` 的 `name`, README 中的安装, 更新与卸载命令, `CONTRIBUTING.md` 的本地测试, 横幅源文件                                                                                              |
+| 插件名 `waypoint`                     | `marketplace.json`, `plugin.json`, README 的插件表, 命令与版本徽章地址, `CONTRIBUTING.md` 的示例, issue 模板的示例, 横幅源文件, `project-navigator` 守卫中的子代理与技能名 (`runtime/lib/guard.mjs`) |
+| 状态目录名 `.navigator`               | `project-navigator` 的 `runtime/lib/paths.mjs` (含归档目录名 `.navigator-1.x`), 放行规则 (`runtime/lib/settings.mjs`), 参考文件与文档                                                                |
+| 命令名 `project-navigator`            | 插件的 `bin/project-navigator` 与 `bin/project-navigator.cmd`, `runtime/lib/paths.mjs` 的 `COMMAND_NAME`, 放行规则, `SKILL.md` 的 `allowed-tools` 与参考文件                                         |
+| 清单 `.claude/frontend-skeleton.json` | `frontend-skeleton` 的 `runtime/lib/manifest.mjs` 的 `MANIFEST_PATH`, `SKILL.md`, 参考文件与文档                                                                                                     |
+| 规则文件 `.claude/rules/frontend.md`  | `frontend-skeleton` 的 `SKILL.md`, `references/enforcement.md` 与文档                                                                                                                                |
+| 行为准则联系邮箱                      | `CODE_OF_CONDUCT.md`                                                                                                                                                                                 |
 
 ## 本地开发与测试
 
@@ -188,10 +194,17 @@
 13. `repo-init` 生成的三个文件每条规则都有一行注释, 组间空一行; `git init` 后会列出待纳入的文件请你确认.
 14. 已有 `.editorconfig` 时, `repo-init` 会先询问合并还是跳过.
 15. `project-navigator`: 按其维护文档中的 [发版前手动测试](plugins/waypoint/docs/project-navigator-maintaining.md#发版前手动测试) 逐项确认.
+16. `frontend-skeleton`:
+    - 空目录, 不支持的框架 (如 SvelteKit), 已有业务页面的项目, 都说明原因后拒绝.
+    - 在新建的 Vite React 项目与 Nuxt 项目中: 确认点 1 在一条回复中给出探测, 选型, 命令与待设计事项; 确认后出现 `.claude/frontend-skeleton.json`, `progress.step` 为 `confirmed`.
+    - 装完约束后, 在页面中写 `bg-[#fff]` 或原生 `<button>`, 插件的 hook 报告 lint 失败; 在 `components/ui` 中写原生元素不被禁止.
+    - 起展示页之前 lint, 类型检查与构建都通过; 主题默认跟随系统, 能强制为亮或暗; 验收后展示页被删除.
+    - 集成完成后中断, 再次调用从装约束这一步继续.
+    - 装了 `ui-ux-pro-max` 时推荐 `brand` 与 `design-system`; 没有时推荐可用的 `frontend-design`, 都没有时交出清单.
 
 ## 已知的脆弱点
 
 - **技能争抢触发:** 用户装有其它生成提交消息的技能时, Claude 可能选错. 文档中已提示用户停用.
 - **不可见的回车符:** `.gitignore` 的 `Global/macOS` 模板有两条规则含回车符 (`Icon\r`), 部分编辑器保存时会破坏它们.
 - **Claude Code 的变化:** 新版本可能调整技能 frontmatter 的支持范围或校验规则. 升级后留意 CI 结果与技能行为.
-- **hook 的输入与输出格式:** `project-navigator` 依赖 hook 事件的字段与返回格式, 实测版本记录在其维护文档中. Claude Code 升级后运行 `npm test`, 并按维护文档重做实测.
+- **hook 的输入与输出格式:** `frontend-skeleton` 依赖 `PostToolUse` 的 `tool_input.file_path`, `CLAUDE_PROJECT_DIR` 与 `decision: "block"`. `project-navigator` 依赖 hook 事件的字段与返回格式, 实测版本记录在其维护文档中. Claude Code 升级后运行 `npm test`, 并按维护文档重做实测.

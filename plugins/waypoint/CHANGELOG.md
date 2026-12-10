@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `frontend-skeleton`: a new skill, invoked only with `/waypoint:frontend-skeleton`, that builds the engineering skeleton of a freshly scaffolded React, Vue, or Nuxt frontend (Vite single-page app, Electron renderer, Next.js, Nuxt). It detects the structure, settles the engineering choices, sets up directories and module boundaries, the three design-token layers aligned with the UI library's variable names, light, dark, and system themes, i18n (react-i18next with ICU messages, vue-i18n, or `@nuxtjs/i18n`), and an accessibility baseline, then installs lint guardrails and a project rules file at `.claude/rules/frontend.md`. Visual design is handed to `ui-ux-pro-max`, the agent's built-in frontend design skill, or to you as a list. Progress is kept in `.claude/frontend-skeleton.json`, so an interrupted run resumes where it stopped.
+- `frontend-skeleton`: a plugin hook that, in projects with `.claude/frontend-skeleton.json`, lints each frontend file Claude edits with the project's own ESLint (and Stylelint for style files) and asks Claude to fix failures before going on. It does nothing in other projects.
+
 ## [2.2.0] - 2026-11-17
 
 ### Changed

@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "frontend-skeleton.manifest",
+  "title": "frontend-skeleton 项目清单",
+  "description": "写在项目的 .claude/frontend-skeleton.json. 记录确认过的前端结构, 选型与进度, 是规则文件, lint 规则与插件 hook 的唯一来源. 路径一律相对项目根, 用正斜杠.",
+  "type": "object",
+  "required": [
+    "version",
+    "progress",
+    "framework",
+    "runtime",
+    "frontendRoot",
+    "zones",
+    "offLimits",
+    "stack",
+    "tokenLayers",
+    "commands"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "清单结构的版本."
+    },
+    "progress": {
+      "type": "object",
+      "required": ["step"],
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "enum": [
+            "confirmed",
+            "integrated",
+            "enforced",
+            "verified",
+            "engineering-done",
+            "design-done"
+          ],
+          "description": "最后完成的一步: confirmed 确认点 1 已通过; integrated 集成完成; enforced 约束已装; verified 确认点 2 已通过; engineering-done 临时展示页已清理; design-done 设计阶段已完成."
+        }
+      }
+    },
+    "framework": {
+      "enum": ["react", "vue", "nuxt"]
+    },
+    "runtime": {
+      "enum": ["vite-spa", "electron-renderer", "next", "nuxt"]
+    },
+    "frontendRoot": {
+      "type": "string",
+      "description": "写页面, 组件与样式的根目录. 前端根就是项目根时写 \".\"."
+    },
+    "alias": {
+      "type": "object",
+      "description": "项目已有的路径别名: 别名到路径.",
+      "additionalProperties": { "type": "string" }
+    },
+    "zones": {
+      "type": "object",
+      "description": "各区域的真实路径. 一般在前端根下; Nuxt 的 locales 在项目根的 i18n/locales.",
+      "required": ["app", "features", "components", "styles"],
+      "additionalProperties": { "type": "string" },
+      "properties": {
+        "app": { "type": "string" },
+        "features": { "type": "string" },
+        "components": { "type": "string" },
+        "lib": { "type": "string" },
+        "styles": { "type": "string" },
+        "locales": { "type": "string" }
+      }
+    },
+    "offLimits": {
+      "type": "array",
+      "description": "前端代码不许引用的目录.",
+      "items": { "type": "string" }
+    },
+    "stack": {
+      "type": "object",
+      "required": ["styling", "uiLibrary", "i18n"],
+      "additionalProperties": false,
+      "properties": {
+        "styling": {
+          "type": "string",
+          "description": "例如 tailwind, css-modules."
+        },
+        "uiLibrary": {
+          "type": "string",
+          "description": "例如 shadcn/ui, shadcn-vue, 或项目已有的库."
+        },
+        "i18n": {
+          "type": "string",
+          "description": "例如 react-i18next+i18next-icu, vue-i18n, @nuxtjs/i18n; 用户不需要多语言时写 none."
+        },
+        "router": {
+          "type": "string",
+          "description": "例如 react-router, vue-router, 框架文件路由; 单视图时写 none."
+        }
+      }
+    },
+    "tokenLayers": {
+      "type": "object",
+      "required": [
+        "primitivesFile",
+        "semanticFile",
+        "themeFile",
+        "primitivePrefix"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primitivesFile": { "type": "string" },
+        "semanticFile": { "type": "string" },
+        "componentsFile": { "type": "string" },
+        "themeFile": { "type": "string" },
+        "primitivePrefix": {
+          "type": "string",
+          "description": "原始值变量的前缀, 例如 --palette-. lint 靠它识别对原始值的引用."
+        }
+      }
+    },
+    "packageManager": {
+      "enum": ["npm", "pnpm", "yarn", "bun"]
+    },
+    "commands": {
+      "type": "object",
+      "description": "项目命令, 写成可以直接运行的完整命令.",
+      "required": ["dev", "lint", "typecheck", "build"],
+      "additionalProperties": false,
+      "properties": {
+        "dev": { "type": "string" },
+        "lint": { "type": "string" },
+        "typecheck": { "type": "string" },
+        "build": { "type": "string" }
+      }
+    }
+  }
+}

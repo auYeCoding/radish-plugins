@@ -11,5 +11,5 @@
   "homepage": "https://github.com/auYeCoding/radish-plugins/tree/main/plugins/waypoint",
   "repository": "https://github.com/auYeCoding/radish-plugins",
   "license": "MIT",
-  "keywords": ["workflow", "git", "commit-message"]
+  "keywords": ["workflow", "git", "commit-message", "frontend", "design-tokens"]
 }
