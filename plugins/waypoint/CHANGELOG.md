@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `project-navigator`: standalone tasks. `/waypoint:project-navigator task <requirement>` turns one requirement into a task without intake: no requirements file, roadmap, milestones, or walking skeleton, but the same plan, background implementation, independent review, single decision, and commit as a slice. The first use initializes the project and registers the project settings once. In a project with a roadmap, tasks can be raised between slices once the skeleton has passed; they do not enter the roadmap, and a requirement that would change the requirements file goes through a requirement change instead. Tasks are listed at the end of `.navigator/roadmap.md`.
+
+### Changed
+
+- `project-navigator`: the state schema is now 7. State written by 2.0.0 to 2.3.0 is upgraded when read, so existing projects need no archive. The upgrade is one-way: once 2.4.0 saves the state, 2.3.0 and earlier treat it as old records, so update the plugin on every machine that works on the project, and decline the archive prompt if an older version shows it.
+
 ## [2.3.0] - 2026-12-09
 
 ### Added

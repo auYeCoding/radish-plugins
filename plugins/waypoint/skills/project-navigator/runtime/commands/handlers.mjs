@@ -11,6 +11,7 @@ import { runPlan } from "./plan.mjs";
 import { runRef } from "./ref.mjs";
 import { runSetup } from "./setup.mjs";
 import { runSlice } from "./slice.mjs";
+import { runTask } from "./task.mjs";
 import { runUninstall } from "./uninstall.mjs";
 
 /**
@@ -47,6 +48,7 @@ export const COMMAND_HANDLERS = Object.freeze({
   milestone: runPlan,
   finish: runPlan,
   slice: runSlice,
+  task: runTask,
   brief: runBrief,
   decision: runDecision,
   check: runCheck,

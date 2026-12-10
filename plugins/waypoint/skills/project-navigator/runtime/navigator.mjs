@@ -10,6 +10,7 @@
  * - 立项: setup [--from <草稿>], roadmap --from <草稿>
  * - 切片: slice plan <编号> --slug <短名>, slice start [--decided], slice replan,
  *   slice review, slice accept, slice redo, slice drop
+ * - 单独任务: task new --slug <短名> --from <草稿>, 之后用 slice 的子命令推进
  * - 委派提示词: brief exec, brief review
  * - 里程与收尾: milestone done <编号>, finish
  * - 记录: decision add --from <草稿>, check [--filters]

@@ -125,17 +125,18 @@ export function issuesLine(facts) {
  * @returns {string} 一行进展.
  */
 export function progressLine(state) {
+  const active = activeSlice(state);
   const milestone = currentMilestone(state);
-  if (state.stage !== STAGES.slicing || milestone === undefined) {
-    return `阶段 ${STAGE_LABELS[state.stage]}`;
-  }
-  const settled = milestone.slices.filter(isSliceSettled).length;
-  const head = `里程 ${milestone.id} ${milestone.name} (${settled}/${milestone.slices.length})`;
-  const slice = activeSlice(state)?.slice;
-  if (slice === undefined || state.current === null) {
+  const head =
+    state.stage !== STAGES.slicing || milestone === undefined
+      ? `阶段 ${STAGE_LABELS[state.stage]}`
+      : `里程 ${milestone.id} ${milestone.name} (${milestone.slices.filter(isSliceSettled).length}/${milestone.slices.length})`;
+  if (active === undefined || state.current === null) {
     return head;
   }
-  return `${head} > 切片 ${slice.id} ${slice.name} [${SLICE_STATUS_LABELS[slice.status]}, 第 ${state.current.round} 轮]`;
+  const { slice } = active;
+  const unit = active.milestone === undefined ? "单独任务" : "切片";
+  return `${head} > ${unit} ${slice.id} ${slice.name} [${SLICE_STATUS_LABELS[slice.status]}, 第 ${state.current.round} 轮]`;
 }
 
 /**
@@ -147,16 +148,17 @@ export function progressLine(state) {
  * @returns {string} 下一动作.
  */
 export function nextAction(state, facts, spec = loadSliceSpec()) {
+  const active = activeSlice(state)?.slice;
+  if (active !== undefined) {
+    return sliceAction(active, state.current?.round ?? 1, facts, spec);
+  }
   if (state.stage === STAGES.finished) {
-    return `项目已确认收尾. 用户提出新的工作时按 ${command("ref change")} 处理: 更新需求, 用 roadmap 追加里程.`;
+    return `项目已确认收尾. 用户提出新的工作时: 一个单独的需求按 ${command("ref task")} 做成单独任务; 其余按 ${command("ref change")} 处理: 更新需求, 用 roadmap 追加里程.`;
   }
   if (state.stage === STAGES.intake) {
     return intakeAction(state, facts);
   }
-  const active = activeSlice(state)?.slice;
-  return active === undefined
-    ? betweenSlicesAction(state)
-    : sliceAction(active, state.current?.round ?? 1, facts, spec);
+  return betweenSlicesAction(state);
 }
 
 /**
@@ -187,8 +189,11 @@ export function narrowingStep(spec) {
  * @returns {string} 下一动作.
  */
 function intakeAction(state, facts) {
+  if (!facts.hasRequirements && state.tasks.length > 0) {
+    return `没有进行中的单独任务, 等待用户提出新需求: 一个单独的需求按 ${command("ref task")} 做; 用户要把项目整体规划起来时, 按 ${command("ref intake")} 立项.`;
+  }
   if (!facts.hasRequirements) {
-    return `立项: 先运行 ${command("ref intake")} 读立项步骤; 与用户逐个确认需求后写入 ${REQUIREMENTS_FILE}.`;
+    return `立项: 先运行 ${command("ref intake")} 读立项步骤; 与用户逐个确认需求后写入 ${REQUIREMENTS_FILE}. 本次调用参数以 task 开头时不立项, 按 ${command("ref task")} 做单独任务.`;
   }
   if (
     state.project.organization === null ||

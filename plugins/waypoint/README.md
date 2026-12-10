@@ -14,12 +14,12 @@ WayPoint 是一个提供实用工作流技能的 [Claude Code](https://code.clau
 
 ## 技能列表
 
-| 技能                | 命令                                     | 用途                                                                                                                                            | 文档                                                                                     |
-| ------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `commit-message`    | `/waypoint:commit-message [额外要求]`    | 根据真实的 Git 改动生成符合 Conventional Commits 的简体中文提交消息, 并按需提交或推送.                                                          | [使用说明](docs/commit-message.md)                                                       |
-| `repo-init`         | `/waypoint:repo-init`                    | 初始化 Git 仓库, 编写逐条附中文注释的 `.gitignore`, `.editorconfig` 与 `.gitattributes`.                                                        | [使用说明](docs/repo-init.md)                                                            |
-| `project-navigator` | `/waypoint:project-navigator [参数]`     | 引导大型项目从一句需求走到确认需求, 路线, 最小骨架与逐个纵向切片的交付, 并记住进度; 只做规划与验收, 实现交给后台的实现子代理.                   | [使用说明](docs/project-navigator.md), [维护文档](docs/project-navigator-maintaining.md) |
-| `frontend-skeleton` | `/waypoint:frontend-skeleton [项目背景]` | 为刚建好的 React, Vue 或 Nuxt 前端项目搭工程骨架 (目录与模块边界, 设计 token 分层, 主题, 多语言, 无障碍与 lint 约束), 再把视觉设计交给设计技能. | [使用说明](docs/frontend-skeleton.md)                                                    |
+| 技能                | 命令                                     | 用途                                                                                                                                                                  | 文档                                                                                     |
+| ------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `commit-message`    | `/waypoint:commit-message [额外要求]`    | 根据真实的 Git 改动生成符合 Conventional Commits 的简体中文提交消息, 并按需提交或推送.                                                                                | [使用说明](docs/commit-message.md)                                                       |
+| `repo-init`         | `/waypoint:repo-init`                    | 初始化 Git 仓库, 编写逐条附中文注释的 `.gitignore`, `.editorconfig` 与 `.gitattributes`.                                                                              | [使用说明](docs/repo-init.md)                                                            |
+| `project-navigator` | `/waypoint:project-navigator [参数]`     | 引导大型项目从一句需求走到确认需求, 路线, 最小骨架与逐个纵向切片的交付, 并记住进度; 也可以不立项, 用 `task` 单独做一个需求; 只做规划与验收, 实现交给后台的实现子代理. | [使用说明](docs/project-navigator.md), [维护文档](docs/project-navigator-maintaining.md) |
+| `frontend-skeleton` | `/waypoint:frontend-skeleton [项目背景]` | 为刚建好的 React, Vue 或 Nuxt 前端项目搭工程骨架 (目录与模块边界, 设计 token 分层, 主题, 多语言, 无障碍与 lint 约束), 再把视觉设计交给设计技能.                       | [使用说明](docs/frontend-skeleton.md)                                                    |
 
 `commit-message` 与 `repo-init` 会在你用自然语言提出相应请求时自动触发, 也可以用上表中的斜杠命令直接调用. `project-navigator` 与 `frontend-skeleton` 只能用斜杠命令显式调用.
 
