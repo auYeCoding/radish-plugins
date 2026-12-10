@@ -195,7 +195,8 @@ export function issuesOwnedBy(issues, sliceId) {
 }
 
 /**
- * 找出会被遗留下来的问题: 没有解决, 而归属的切片即将结束, 已经结束, 或不在路线中.
+ * 找出会被遗留下来的问题: 没有解决, 而归属的切片即将结束, 已经结束, 或既不在路线
+ * 中也不是单独任务.
  *
  * @param {import("./state.mjs").NavigatorState} state 状态.
  * @param {readonly Issue[]} issues 遗留问题.

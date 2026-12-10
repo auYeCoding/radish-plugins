@@ -1,5 +1,6 @@
 /**
- * @file slice 命令: 一个切片从写计划到结束的各步.
+ * @file slice 命令: 一个切片从写计划到结束的各步. 单独任务由 task new 建好之后,
+ * 也用这些子命令推进.
  *
  * 用法:
  * - slice plan <编号> --slug <短名>
@@ -34,7 +35,7 @@ import {
   sliceFilePath,
 } from "../lib/paths.mjs";
 import { headCommit } from "../lib/repo.mjs";
-import { activeSlice, currentMilestone } from "../lib/roadmap.mjs";
+import { activeSlice, currentMilestone, isTask } from "../lib/roadmap.mjs";
 import {
   PARTS,
   SECTIONS,
@@ -128,27 +129,62 @@ export function runSlice({ positionals, values, cwd, now }) {
  */
 function runSlicePlan({ projectRoot, state, spec, positionals, values, now }) {
   const [id] = positionals;
-  if (typeof values.slug !== "string" || !SLUG_PATTERN.test(values.slug)) {
+  const slug = requireSlug(values.slug, "slice plan <编号> --slug <短名>");
+  const milestone = currentMilestone(state);
+  return writePlanFile({
+    projectRoot,
+    spec,
+    next: planSlice(state, id, sliceFilePath(id ?? "", slug)),
+    origin: `里程 ${milestone?.id} ${milestone?.name}`,
+    now,
+  });
+}
+
+/**
+ * 校验切片文件的短名.
+ *
+ * @param {unknown} slug 短名.
+ * @param {string} usage 命令的用法, 用于错误信息.
+ * @returns {string} 短名.
+ * @throws {WorkflowError} 缺少短名或格式不合法时.
+ */
+export function requireSlug(slug, usage) {
+  if (typeof slug !== "string" || !SLUG_PATTERN.test(slug)) {
     throw new WorkflowError(
-      "slice plan 的用法: slice plan <编号> --slug <短名>, 短名只用小写字母, 数字与连字符, 例如 export-csv.",
+      `用法: ${usage}, 短名只用小写字母, 数字与连字符, 例如 export-csv.`,
     );
   }
-  const file = sliceFilePath(id ?? "", values.slug);
-  const next = planSlice(state, id, file);
-  if (existsSync(path.join(projectRoot, file))) {
-    throw new WorkflowError(`切片文件 ${file} 已经存在, 换一个短名.`);
-  }
+  return slug;
+}
+
+/**
+ * 为刚开始写计划的切片或单独任务建切片文件并写入骨架, 保存状态, 列出归属它的
+ * 遗留问题.
+ *
+ * @param {object} options 参数.
+ * @param {string} options.projectRoot 项目根目录.
+ * @param {import("../lib/slice-file.mjs").SliceSpec} options.spec 切片文件规格.
+ * @param {import("../lib/state.mjs").NavigatorState} options.next 开始写计划之后的状态.
+ * @param {string} options.origin 来源, 写在文件的摘要行开头, 例如 "里程 0001 基础" 或 "单独任务".
+ * @param {string} options.now 当前时间, ISO 格式.
+ * @returns {string[]} 输出各行.
+ * @throws {WorkflowError} 切片文件已经存在时.
+ */
+export function writePlanFile({ projectRoot, spec, next, origin, now }) {
   const { slice } = /** @type {NonNullable<ReturnType<typeof activeSlice>>} */ (
     activeSlice(next)
   );
-  const milestone = currentMilestone(next);
+  const file = /** @type {string} */ (slice.file);
+  if (existsSync(path.join(projectRoot, file))) {
+    throw new WorkflowError(`切片文件 ${file} 已经存在, 换一个短名.`);
+  }
   writeFileAtomically(
     path.join(projectRoot, file),
     renderSliceFile({
       spec,
       slice,
       summary: [
-        `里程 ${milestone?.id} ${milestone?.name}`,
+        origin,
         `种类: ${SLICE_KIND_LABELS[slice.kind]}`,
         ...(slice.skeleton ? ["最小骨架"] : []),
         ...(slice.interactive ? ["交互式"] : []),
@@ -322,7 +358,7 @@ function runSliceAccept({ projectRoot, state, spec, now }) {
   saveState(projectRoot, next, now);
   return [
     `- 执行结果: ${next.lastAction}`,
-    `- 提交步骤: 调用 ${COMMIT_SKILL} 提交 "切片 ${slice.id} ${slice.name}", 参数写 "提交, 纳入全部改动"; 用户选了推送时写 "提交并推送, 纳入全部改动"`,
+    `- 提交步骤: 调用 ${COMMIT_SKILL} 提交 "${isTask(state, slice.id) ? "单独任务" : "切片"} ${slice.id} ${slice.name}", 参数写 "提交, 纳入全部改动"; 用户选了推送时写 "提交并推送, 纳入全部改动"`,
     `- 下一动作: 提交后运行 ${command("status")}`,
   ];
 }

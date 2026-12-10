@@ -1,5 +1,5 @@
 /**
- * @file 路线视图: 把状态中的里程与切片写成给人看的 `roadmap.md`.
+ * @file 路线视图: 把状态中的里程, 切片与单独任务写成给人看的 `roadmap.md`.
  *
  * 视图由脚本整份生成, 每次保存状态时重写, 不能直接编辑.
  */
@@ -31,6 +31,17 @@ const NOTICE =
 const EMPTY_NOTICE = "还没有路线.";
 
 /**
+ * 单独任务一节的标题与说明.
+ * @type {readonly string[]}
+ */
+const TASKS_HEADER = Object.freeze([
+  "## 单独任务",
+  "",
+  "不属于任何里程, 用 task new 建.",
+  "",
+]);
+
+/**
  * 生成路线视图.
  *
  * @param {import("./state.mjs").NavigatorState} state 状态.
@@ -50,7 +61,11 @@ export function renderRoadmap(state) {
             : milestone.slices.map(sliceLine)),
           "",
         ]);
-  return [TITLE, "", NOTICE, "", ...body].join("\n");
+  const tasks =
+    state.tasks.length === 0
+      ? []
+      : [...TASKS_HEADER, ...state.tasks.map(sliceLine), ""];
+  return [TITLE, "", NOTICE, "", ...body, ...tasks].join("\n");
 }
 
 /**

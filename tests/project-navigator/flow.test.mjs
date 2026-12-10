@@ -1,6 +1,6 @@
 /**
  * @file 端到端流程测试: 在临时仓库中用命令行与 hook 走完切片循环, 覆盖骨架,
- * 补做, 交互式切片, 里程复查与收尾.
+ * 补做, 交互式切片, 里程复查与收尾, 以及不立项的单独任务.
  */
 
 import assert from "node:assert/strict";
@@ -12,6 +12,7 @@ import {
   DEFAULT_SETTINGS,
   createTemporaryRepository,
   fillSections,
+  initializeProject,
   startProject,
   writeDraft,
   writeTranscript,
@@ -757,6 +758,137 @@ test("流程: 用筛选器分模块的项目, 验收提示词带筛选器检查�
     assert.equal(
       existsSync(path.join(root, ".claude/rules/engineering.md")),
       true,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test("流程: 不立项的单独任务走完计划, 实现, 验收与通过, 之后等待新需求", () => {
+  const { root, cleanup } = createTemporaryRepository();
+  const orchestrator = writeTranscript(root, true);
+  try {
+    const runner = initializeProject(root);
+    const draft = writeDraft(root, "task.json", { name: "打印问候" });
+    const create = ["task", "new", "--slug", "greet", "--from", draft];
+    assert.match(line(ok(runner, ["status"]), "下一动作"), /ref task/u);
+    assert.match(refused(runner, create), /请先运行 setup/u);
+    ok(runner, [
+      "setup",
+      "--from",
+      writeDraft(root, "setup.json", DEFAULT_SETTINGS),
+    ]);
+    assert.match(
+      refused(runner, ["task", "new", "--from", draft]),
+      /--slug <短名>/u,
+    );
+    const file = ".navigator/slices/0001-greet.md";
+    assert.match(
+      ok(runner, create),
+      /已建切片文件 \.navigator\/slices\/0001-greet\.md/u,
+    );
+    assert.match(
+      readFileSync(path.join(root, file), "utf8"),
+      /单独任务; 种类: 改代码/u,
+    );
+    assert.match(refused(runner, create), /单独任务 0001 还在进行/u);
+    const planned = ok(runner, ["status"]);
+    assert.match(
+      line(planned, "当前进展"),
+      /^阶段 立项 > 单独任务 0001 打印问候 \[计划中, 第 1 轮\]$/u,
+    );
+    assert.match(line(planned, "下一动作"), /0001-greet\.md/u);
+
+    fillSections(root, file, BUILD_PLAN);
+    ok(runner, ["slice", "start"]);
+    assert.match(ok(runner, ["brief", "exec"]), /0001-greet\.md/u);
+    const executorWrite = runner.hook({
+      hook_event_name: "PreToolUse",
+      tool_name: "Write",
+      tool_input: { file_path: path.join(root, file) },
+      transcript_path: orchestrator.path,
+      agent_id: "a1",
+      agent_type: "waypoint:navigator-executor",
+    }).output;
+    assert.equal(executorWrite, undefined);
+    fillSections(root, file, BUILD_RESULT);
+    ok(runner, ["slice", "review"]);
+    fillSections(root, file, {
+      标准核对: verdictTable("通过"),
+      ...reviewRest(true),
+      用户结论: "A, 通过并提交.",
+    });
+    writeIssues(root, [["1", "问候语缺标点", "0001", "0001", "未解决", ""]]);
+    assert.match(
+      refused(runner, ["slice", "accept"]),
+      /不能让切片 0001 通过: 1/u,
+    );
+    writeIssues(root, [
+      ["1", "问候语缺标点", "0001", "0001", "已解决", "补上句号"],
+    ]);
+    assert.match(
+      ok(runner, ["slice", "accept"]),
+      /提交 "单独任务 0001 打印问候"/u,
+    );
+    assert.match(
+      line(ok(runner, ["status"]), "下一动作"),
+      /等待用户提出新需求/u,
+    );
+    const roadmap = readFileSync(
+      path.join(root, ".navigator/roadmap.md"),
+      "utf8",
+    );
+    assert.match(roadmap, /## 单独任务/u);
+    assert.match(roadmap, /- \[x\] 0001 打印问候/u);
+    assert.match(ok(runner, ["check"]), /没有问题/u);
+    assert.match(
+      ok(runner, [
+        "task",
+        "new",
+        "--slug",
+        "farewell",
+        "--from",
+        writeDraft(root, "next.json", { name: "打印告别" }),
+      ]),
+      /0002-farewell\.md/u,
+    );
+  } finally {
+    orchestrator.cleanup();
+    cleanup();
+  }
+});
+
+test("流程: 立项项目中, 骨架通过之后才能提单独任务, 任务结束后回到路线", () => {
+  const { root, cleanup } = createTemporaryRepository();
+  try {
+    const runner = startProject(root);
+    const create = [
+      "task",
+      "new",
+      "--slug",
+      "fix",
+      "--from",
+      writeDraft(root, "task.json", { name: "修正提示文字" }),
+    ];
+    assert.match(refused(runner, create), /最小骨架 \(切片 0001\)/u);
+    completeSlice({ root, runner, id: "0001", slug: "skeleton" });
+    assert.match(ok(runner, create), /0004-fix\.md/u);
+    assert.match(
+      refused(runner, ["slice", "plan", "0002", "--slug", "csv"]),
+      /单独任务 0004 还在进行/u,
+    );
+    assert.match(
+      line(ok(runner, ["status"]), "当前进展"),
+      /^里程 0001 能导出 \(1\/3\) > 单独任务 0004 修正提示文字/u,
+    );
+    ok(runner, ["slice", "drop"]);
+    assert.match(
+      line(ok(runner, ["status"]), "下一动作"),
+      /slice plan 0002 --slug/u,
+    );
+    assert.match(
+      readFileSync(path.join(root, ".navigator/roadmap.md"), "utf8"),
+      /- \[ \] 0004 修正提示文字 \(已放弃\)/u,
     );
   } finally {
     cleanup();

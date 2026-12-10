@@ -21,13 +21,18 @@ import {
   acceptSlice,
   dropSlice,
   planSlice,
+  planTask,
   redoSlice,
   refreshPlan,
   reviewSlice,
   startSlice,
 } from "../../plugins/waypoint/skills/project-navigator/runtime/lib/slice-flow.mjs";
 import { VERDICT_CLASSES } from "../../plugins/waypoint/skills/project-navigator/runtime/lib/slice-file.mjs";
-import { createInitialState } from "../../plugins/waypoint/skills/project-navigator/runtime/lib/state.mjs";
+import {
+  STATE_SCHEMA_VERSION,
+  createInitialState,
+  upgradeState,
+} from "../../plugins/waypoint/skills/project-navigator/runtime/lib/state.mjs";
 import { WorkflowError } from "../../plugins/waypoint/skills/project-navigator/runtime/lib/workflow-error.mjs";
 
 /**
@@ -87,6 +92,64 @@ function finishSlice(state, id) {
   });
   return acceptSlice(reviewSlice(started));
 }
+
+test("状态: 结构 6 读取时升级为当前结构, 更早的结构原样返回", () => {
+  const { tasks, ...legacy } = {
+    ...createInitialState({ skillVersion: "2.3.0", now: "now" }),
+    schema: 6,
+  };
+  assert.deepEqual(tasks, []);
+  const upgraded = upgradeState(legacy);
+  assert.equal(upgraded.schema, STATE_SCHEMA_VERSION);
+  assert.deepEqual(upgraded.tasks, []);
+  const older = { schema: 5 };
+  assert.equal(upgradeState(older), older);
+});
+
+test("单独任务: 与切片共用编号, 不进里程, 同一时间只做一件事", () => {
+  const fileFor = (/** @type {string} */ id) => `slices/${id}.md`;
+  assert.throws(
+    () =>
+      planTask(
+        createInitialState({ skillVersion: "2.4.0", now: "now" }),
+        { name: "甲" },
+        fileFor,
+      ),
+    /请先运行 setup/u,
+  );
+  const planned = planTask(readyState(), { name: "甲" }, fileFor);
+  assert.deepEqual(planned.tasks, [
+    {
+      id: "0001",
+      name: "甲",
+      kind: "build",
+      skeleton: false,
+      interactive: false,
+      status: "planned",
+      file: "slices/0001.md",
+    },
+  ]);
+  assert.deepEqual(planned.milestones, []);
+  assert.equal(planned.next.slice, 2);
+  assert.equal(findSlice(planned, "0001")?.milestone, undefined);
+  assert.throws(
+    () => planTask(planned, { name: "乙" }, fileFor),
+    /单独任务 0001 还在进行/u,
+  );
+  assert.throws(
+    () => planTask(readyState(), { name: "乙", interactive: true }, fileFor),
+    /不能是交互式/u,
+  );
+  const done = acceptSlice(
+    reviewSlice(startSlice(planned, { baseCommit: "abc", planDigest: "d1" })),
+  );
+  assert.equal(done.tasks[0].status, "done");
+  assert.equal(done.current, null);
+  assert.match(
+    nextAction(done, { ...NO_FACTS, hasRequirements: false }),
+    /等待用户提出新需求/u,
+  );
+});
 
 test("路线: 没有登记项目设置时不能排路线", () => {
   const state = createInitialState({ skillVersion: "2.0.0", now: "now" });

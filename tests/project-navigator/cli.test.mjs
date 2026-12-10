@@ -119,6 +119,36 @@ test("命令行: 旧版本的记录不读取, 用户同意后归档再初始化"
   }
 });
 
+test("命令行: 2.3.0 写入的结构 6 状态照常读取, 下一次保存时升级", () => {
+  const { root, cleanup } = createTemporaryRepository();
+  try {
+    initializeProject(root);
+    const stateFile = path.join(root, ".navigator/state.json");
+    const { tasks, ...previous } = JSON.parse(readFileSync(stateFile, "utf8"));
+    assert.deepEqual(tasks, []);
+    writeFileSync(
+      stateFile,
+      JSON.stringify({ ...previous, schema: 6 }),
+      "utf8",
+    );
+    const status = runCommand(["status"], root).stdout;
+    assert.doesNotMatch(status, /旧版本/u);
+    assert.match(status, /当前进展: 阶段 立项/u);
+    assert.equal(
+      runCommand(
+        ["setup", "--from", writeDraft(root, "setup.json", DEFAULT_SETTINGS)],
+        root,
+      ).status,
+      0,
+    );
+    const saved = JSON.parse(readFileSync(stateFile, "utf8"));
+    assert.equal(saved.schema, 7);
+    assert.deepEqual(saved.tasks, []);
+  } finally {
+    cleanup();
+  }
+});
+
 test("命令行: 编排记录会被项目的忽略规则漏掉时, init 与 enter 都停下", () => {
   const { root, cleanup } = createTemporaryRepository();
   try {

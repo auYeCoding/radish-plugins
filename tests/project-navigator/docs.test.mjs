@@ -45,7 +45,7 @@ test("规则: SKILL.md 篇幅受控, 路由表引用的参考文件都存在", (
   const routed = [...skill.matchAll(/\| `([a-z-]+)`\s+\|$/gmu)].map(
     (match) => match[1],
   );
-  assert.deepEqual(routed, ["intake", "slice-loop", "change"]);
+  assert.deepEqual(routed, ["intake", "slice-loop", "change", "task"]);
   for (const name of routed) {
     assert.ok(
       existsSync(path.join(SKILL_DIRECTORY, "references", `${name}.md`)),

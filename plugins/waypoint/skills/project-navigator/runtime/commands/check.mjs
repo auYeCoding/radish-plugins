@@ -70,8 +70,10 @@ export function runCheck({ values, cwd }) {
  * @returns {string[]} 问题列表.
  */
 function recordProblems(projectRoot, state) {
-  const missingSliceFiles = state.milestones
-    .flatMap((milestone) => milestone.slices)
+  const missingSliceFiles = [
+    ...state.milestones.flatMap((milestone) => milestone.slices),
+    ...state.tasks,
+  ]
     .filter(
       (slice) =>
         slice.file !== null && !existsSync(path.join(projectRoot, slice.file)),
@@ -84,7 +86,9 @@ function recordProblems(projectRoot, state) {
       : []),
     ...missingSliceFiles,
     ...(state.current !== null && activeSlice(state) === undefined
-      ? [`状态中进行中的切片 ${state.current.sliceId} 不在路线里.`]
+      ? [
+          `状态中进行中的切片 ${state.current.sliceId} 既不在路线里, 也不是单独任务.`,
+        ]
       : []),
   ];
 }

@@ -4,7 +4,7 @@ English | [简体中文](project-navigator.md)
 
 [Back to WayPoint](../README.en.md)
 
-Guides a large project starting from a single high-level requirement: it confirms the requirements, lays out a roadmap that advances by milestones and vertical slices, builds a walking skeleton that runs from the real entry point first, then fills it out one slice at a time, and records progress in the repository so that any session can pick up the work.
+Guides a large project starting from a single high-level requirement: it confirms the requirements, lays out a roadmap that advances by milestones and vertical slices, builds a walking skeleton that runs from the real entry point first, then fills it out one slice at a time, and records progress in the repository so that any session can pick up the work. When you do not need to plan a whole project, you can also skip intake and raise a single requirement, which goes through the same plan, implementation, and review; see [Standalone tasks](#standalone-tasks).
 
 The skill targets four common problems:
 
@@ -20,8 +20,9 @@ The session that invokes this skill is called the orchestrator session. It only 
 - Starting from scratch on a project that will take weeks or longer.
 - Moving an existing project forward, when you want every change to have a clear goal, completion criteria, and a review.
 - Projects such as reverse engineering or live measurement, where you investigate as you build: the investigation can be planned as slices that only produce findings.
+- Skipping intake while still wanting a plan, an independent review, and completion criteria for a single requirement: use a [standalone task](#standalone-tasks).
 
-It does not fit these cases: fixing a typo, fixing a small bug, writing a one-off script. Just ask Claude directly for small tasks like these.
+It does not fit these cases: fixing a typo, writing a one-off script. Just ask Claude directly for small tasks like these.
 
 ## Requirements
 
@@ -34,13 +35,14 @@ It does not fit these cases: fixing a typo, fixing a small bug, writing a one-of
 The skill can only be invoked explicitly. Natural language never triggers it:
 
 ```text
-/waypoint:project-navigator [init | check | uninstall | initial requirement]
+/waypoint:project-navigator [init | check | uninstall | task <requirement> | initial requirement]
 ```
 
 - No argument: show the current progress and continue as prompted.
 - `init`: initialize the project.
 - `check`: check that the records agree with the state.
 - `uninstall`: stop using the skill, keeping all records.
+- `task <requirement>`: skip intake and turn this requirement into a [standalone task](#standalone-tasks), for example `/waypoint:project-navigator task add an --output option to the export`.
 - Any other text: used as the initial requirement, for example `/waypoint:project-navigator build a tool that collects the team's weekly reports`.
 
 Any session that invokes the skill continues from the recorded state; there is nothing to take over or register.
@@ -170,6 +172,22 @@ Narrowing: when the unverified or failing part is something the slice goal does 
 
 After a pass, the orchestrator session invokes commit-message and puts this slice's code changes and records into one commit.
 
+## Standalone tasks
+
+When you do not want to plan a whole project and only want one requirement done to the same standard:
+
+```text
+/waypoint:project-navigator task add an --output option to the export
+```
+
+- In a project that has not been initialized, the skill first asks whether to initialize, and asks only this once. There is no intake: no requirements file, no roadmap, no milestones, and no walking skeleton.
+- The skill restates the requirement and asks only the open questions that affect this task. When one implementation plus one review cannot finish it, the skill suggests splitting it into several tasks done in turn, or switching to intake, and you choose.
+- The first time, it registers the [project settings](#project-settings), and later tasks reuse them. Registering rewrites `.claude/rules/engineering.md` as a whole; when the project already has this file, the skill tells you first.
+- From there it is the same as [the round trip of a slice](#the-round-trip-of-a-slice): plan, background implementation, independent review, your decision, commit; the rules for open issues, rework, and narrowing are the same too. The task file is also under `.navigator/slices/`, and the first line of the plan's "目标" (goal) quotes your requirement verbatim; it is the source of this task's requirement.
+- One thing at a time: when a slice or task is in progress, let it end first.
+- In a project that has gone through intake: once the walking skeleton has passed, you can also raise standalone tasks between slices. They do not enter the roadmap and do not change the requirements file. A requirement that would change the "必须要做" (must-haves) or "明确不做" (explicit exclusions) of the requirements file is handled as a requirement change. A project that has been wrapped up can take standalone tasks too.
+- The "单独任务" (standalone tasks) section at the end of `.navigator/roadmap.md` lists every standalone task.
+
 ## Open issues
 
 Open issues are things in the work already done that are not resolved yet and bear on a completion criterion, a requirement, or delivered behavior: unverified findings a criterion's verdict depends on, pending criteria, and known defects in what the slice delivered. They are not the backlog: the backlog holds new ideas that have not started. Unverified observations unrelated to the criteria, and passing "why" questions, are not open issues: they are not registered or re-tested, and no slice is created or reassigned to hold them.
@@ -198,7 +216,7 @@ Open issues are things in the work already done that are not resolved yet and be
 ├── backlog.md          Backlog: new ideas that have not started
 ├── issues.md           Open issues: unresolved things in the work already done
 ├── slices/
-│   └── 0003-export-csv.md    One file per slice: Plan, Result, Review
+│   └── 0003-export-csv.md    One file per slice or standalone task: Plan, Result, Review
 └── findings/           Findings and evidence scripts written by slices that only produce findings
 ```
 
@@ -265,9 +283,13 @@ Yes. During intake, register the verification mode as `manual` or `measured`. Th
 
 Just say it. The skill records it in `.navigator/backlog.md`, and at the milestone review decides with you where to schedule it.
 
+**I only want one small requirement done. Do I have to go through intake?**
+
+No. Use `/waypoint:project-navigator task <requirement>` to make it a standalone task; see [Standalone tasks](#standalone-tasks). Only the first time do you initialize and register the project settings.
+
 **Can several slices run in parallel?**
 
-No. Only one slice is worked on at a time, which keeps every slice's base commit and review result well defined.
+No. Only one slice or standalone task is worked on at a time, which keeps every base commit and review result well defined.
 
 **How do I stop using it?**
 

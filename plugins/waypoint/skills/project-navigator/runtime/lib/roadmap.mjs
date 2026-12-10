@@ -58,11 +58,11 @@ export function currentMilestone(state) {
 }
 
 /**
- * 按编号查找切片.
+ * 按编号查找切片, 在路线与单独任务中都找.
  *
  * @param {NavigatorState} state 状态.
  * @param {string} id 切片编号.
- * @returns {{milestone: MilestoneState, slice: SliceState} | undefined} 切片及其所在里程.
+ * @returns {{milestone: MilestoneState | undefined, slice: SliceState} | undefined} 切片及其所在里程; 单独任务的里程为 undefined.
  */
 export function findSlice(state, id) {
   for (const milestone of state.milestones) {
@@ -71,14 +71,26 @@ export function findSlice(state, id) {
       return { milestone, slice };
     }
   }
-  return undefined;
+  const task = state.tasks.find((entry) => entry.id === id);
+  return task === undefined ? undefined : { milestone: undefined, slice: task };
 }
 
 /**
- * 取进行中的切片.
+ * 判断切片是否为单独任务.
  *
  * @param {NavigatorState} state 状态.
- * @returns {{milestone: MilestoneState, slice: SliceState} | undefined} 进行中的切片及其所在里程.
+ * @param {string} id 切片编号.
+ * @returns {boolean} 是单独任务时返回 true.
+ */
+export function isTask(state, id) {
+  return state.tasks.some((task) => task.id === id);
+}
+
+/**
+ * 取进行中的切片或单独任务.
+ *
+ * @param {NavigatorState} state 状态.
+ * @returns {{milestone: MilestoneState | undefined, slice: SliceState} | undefined} 进行中的切片及其所在里程; 单独任务的里程为 undefined.
  */
 export function activeSlice(state) {
   return state.current === null
@@ -121,20 +133,58 @@ export function skeletonSlice(state) {
 }
 
 /**
- * 替换某个切片的字段.
+ * 替换某个切片或单独任务的字段.
  *
  * @param {NavigatorState} state 状态.
  * @param {string} id 切片编号.
  * @param {Partial<SliceState>} patch 要替换的字段.
- * @returns {MilestoneState[]} 新的里程列表.
+ * @returns {Pick<NavigatorState, "milestones" | "tasks">} 新的里程列表与单独任务列表.
  */
 export function patchSlice(state, id, patch) {
-  return state.milestones.map((milestone) => ({
-    ...milestone,
-    slices: milestone.slices.map((slice) =>
-      slice.id === id ? { ...slice, ...patch } : slice,
-    ),
-  }));
+  const apply = (/** @type {SliceState} */ slice) =>
+    slice.id === id ? { ...slice, ...patch } : slice;
+  return {
+    milestones: state.milestones.map((milestone) => ({
+      ...milestone,
+      slices: milestone.slices.map(apply),
+    })),
+    tasks: state.tasks.map(apply),
+  };
+}
+
+/**
+ * 按草稿生成一个还没有开始的切片: 校验名称, 种类与是否交互式.
+ *
+ * @param {{name: unknown, kind?: unknown, interactive?: unknown}} draft 草稿中的切片.
+ * @param {string} id 切片编号.
+ * @returns {SliceState} 切片.
+ * @throws {WorkflowError} 名称为空, 种类不合法, 或改代码的切片被标为交互式时.
+ */
+export function createSliceEntry(draft, id) {
+  const name = requireText(draft.name, "切片名称");
+  const kind = requireLabel(
+    draft.kind ?? SLICE_KINDS.build,
+    SLICE_KIND_LABELS,
+    "切片种类 (kind)",
+  );
+  const isInteractive =
+    typeof draft.interactive === "boolean"
+      ? draft.interactive
+      : kind === SLICE_KINDS.findings;
+  if (isInteractive && kind === SLICE_KINDS.build) {
+    throw new WorkflowError(
+      `切片 "${name}": 改代码的切片不能是交互式, 需要用户亲手验证的部分放在验收之后.`,
+    );
+  }
+  return {
+    id,
+    name,
+    kind,
+    skeleton: false,
+    interactive: isInteractive,
+    status: SLICE_STATUSES.pending,
+    file: null,
+  };
 }
 
 /**
@@ -303,29 +353,13 @@ function mergeSlice(state, draft, counters) {
   if (existing !== undefined && existing.status !== SLICE_STATUSES.pending) {
     return { slice: existing, next: counters };
   }
-  const kind = requireLabel(
-    draft.kind ?? SLICE_KINDS.build,
-    SLICE_KIND_LABELS,
-    "切片种类 (kind)",
-  );
-  const isInteractive = draft.interactive ?? kind === SLICE_KINDS.findings;
-  if (isInteractive && kind === SLICE_KINDS.build) {
-    throw new WorkflowError(
-      `切片 "${draft.name}": 改代码的切片不能是交互式, 需要用户亲手验证的部分放在验收之后.`,
-    );
-  }
   const allocated =
     existing === undefined ? allocateNumber(counters, "slice") : undefined;
   return {
-    slice: {
-      id: existing?.id ?? /** @type {{id: string}} */ (allocated).id,
-      name: requireText(draft.name, "切片名称"),
-      kind,
-      skeleton: false,
-      interactive: isInteractive,
-      status: SLICE_STATUSES.pending,
-      file: null,
-    },
+    slice: createSliceEntry(
+      draft,
+      existing?.id ?? /** @type {{id: string}} */ (allocated).id,
+    ),
     next: allocated?.next ?? counters,
   };
 }

@@ -1,9 +1,10 @@
 /**
  * @file 状态文件 `state.json` 的结构, 创建, 读取与原子写入.
  *
- * `state.json` 是阶段, 项目设置, 里程, 切片与各类编号的唯一来源. 写入时比较
- * 版本号, 并用 "写临时文件再改名" 的方式替换, 防止并发写入互相覆盖或写出半个
- * 文件. 结构版本 6 是 2.0.0 的结构; 更早的结构不迁移, 由 init 归档.
+ * `state.json` 是阶段, 项目设置, 里程, 切片, 单独任务与各类编号的唯一来源. 写入
+ * 时比较版本号, 并用 "写临时文件再改名" 的方式替换, 防止并发写入互相覆盖或写出
+ * 半个文件. 结构版本 7 在 2.0.0 的结构 6 上加了单独任务; 结构 6 在读取时升级,
+ * 更早的结构不迁移, 由 init 归档.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -16,7 +17,13 @@ import { STATE_FILE } from "./paths.mjs";
  * 状态文件结构的版本号.
  * @type {number}
  */
-export const STATE_SCHEMA_VERSION = 6;
+export const STATE_SCHEMA_VERSION = 7;
+
+/**
+ * 读取时就地升级的上一版结构的版本号: 它与当前结构只差单独任务列表.
+ * @type {number}
+ */
+const UPGRADABLE_SCHEMA_VERSION = 6;
 
 /**
  * 初始化状态: 已初始化, 插件的 hook 在本项目中生效.
@@ -205,7 +212,8 @@ export class StateConflictError extends Error {
  * @property {string} stage 项目阶段, 见 STAGES.
  * @property {ProjectSettings} project 项目设置.
  * @property {MilestoneState[]} milestones 里程列表.
- * @property {CurrentSlice | null} current 进行中的切片; 没有时为 null.
+ * @property {SliceState[]} tasks 单独任务: 不属于任何里程的切片.
+ * @property {CurrentSlice | null} current 进行中的切片或单独任务; 没有时为 null.
  * @property {{id: string, title: string, supersededBy: string | null}[]} decisions 决策列表.
  * @property {Record<string, number>} next 各类编号的下一个值.
  * @property {string} lastAction 最后一个动作的中文描述.
@@ -229,6 +237,7 @@ export function createInitialState({ skillVersion, now }) {
     stage: STAGES.intake,
     project: { organization: null, verification: null, conventions: [] },
     milestones: [],
+    tasks: [],
     current: null,
     decisions: [],
     next: { milestone: 1, slice: 1, decision: 1 },
@@ -238,7 +247,8 @@ export function createInitialState({ skillVersion, now }) {
 }
 
 /**
- * 读取状态文件, 不判断结构版本.
+ * 读取状态文件, 不判断结构版本. 上一版的结构在内存中升级为当前结构, 下一次保存
+ * 状态时写回磁盘; 更早的结构原样返回.
  *
  * @param {string} projectRoot 项目根目录.
  * @returns {Record<string, any> | undefined} 文件内容; 文件不存在或不是合法 JSON 时为 undefined.
@@ -250,13 +260,25 @@ export function readRawState(projectRoot) {
     return undefined;
   }
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    return upgradeState(JSON.parse(readFileSync(file, "utf8")));
   } catch (error) {
     if (error instanceof SyntaxError) {
       return undefined;
     }
     throw error;
   }
+}
+
+/**
+ * 把上一版结构的状态升级为当前结构: 补上空的单独任务列表.
+ *
+ * @param {Record<string, any>} raw 读取到的内容.
+ * @returns {Record<string, any>} 升级后的内容; 不是上一版结构时原样返回.
+ */
+export function upgradeState(raw) {
+  return raw?.schema === UPGRADABLE_SCHEMA_VERSION
+    ? { ...raw, schema: STATE_SCHEMA_VERSION, tasks: [] }
+    : raw;
 }
 
 /**
