@@ -79,7 +79,7 @@ claude --plugin-dir ./plugins/waypoint
 
 Plugin skills are invoked as `/<plugin>:<skill>`, for example `/waypoint:commit-message`. Run `/reload-plugins` after editing files to pick up the changes.
 
-Run the automated tests with `npm test`. They cover the `project-navigator` runtime scripts and hooks in temporary Git repositories, so Git must be on your `PATH`.
+Run the automated tests with `npm test`. They cover the runtime scripts and hooks of `project-navigator` and `frontend-skeleton` in temporary directories and Git repositories, so Git must be on your `PATH`.
 
 To test the full marketplace install flow, add your working tree as a marketplace. If you already added the published `radish-plugins` marketplace, remove it first, because marketplace names must be unique.
 

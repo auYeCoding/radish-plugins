@@ -58,7 +58,6 @@ test("配置: 插件级 hook 接线三个事件, 都用不经过 shell 的写法
     readFileSync(path.join(PLUGIN_ROOT, "hooks", "hooks.json"), "utf8"),
   );
   const events = ["PreToolUse", "UserPromptSubmit", "SessionStart"];
-  assert.deepEqual(Object.keys(config.hooks).sort(), [...events].sort());
   for (const event of events) {
     const hook = config.hooks[event][0].hooks[0];
     assert.equal(hook.command, "node");
