@@ -24,6 +24,7 @@ import {
 import {
   activeSlice,
   currentMilestone,
+  isBuiltInSession,
   isMilestoneSettled,
   isSliceSettled,
   nextPendingSlice,
@@ -182,6 +183,16 @@ export function narrowingStep(spec) {
 }
 
 /**
+ * 写出由编排会话直接实现单独任务的做法.
+ *
+ * @param {SliceSpec} spec 切片文件规格.
+ * @returns {string} 一步动作, 不带句号.
+ */
+export function inSessionBuildStep(spec) {
+  return `这个单独任务由本会话直接实现: 先运行 ${command("ref executor")} 读实现手册 (开头写明了本会话直接实现时的不同), 按手册与计划写代码并自测; 做完后填写 "${partSpec(spec, PARTS.result).heading}" 段, 把 "${sectionTitle(spec, SECTIONS.status)}" 改成 "${spec.doneStatus}", 运行 ${command("slice review")}`;
+}
+
+/**
  * 立项阶段的下一动作.
  *
  * @param {NavigatorState} state 状态.
@@ -236,7 +247,12 @@ function betweenSlicesAction(state) {
  */
 function sliceAction(slice, round, facts, spec) {
   if (slice.status === SLICE_STATUSES.planned) {
-    return `填写切片文件 ${slice.file} 的 "${partSpec(spec, PARTS.plan).heading}" 段, 然后运行 ${command("slice start")}${slice.interactive ? "; 这是交互式切片, 开工后在本会话执行" : ", 按输出在后台派实现子代理"}.`;
+    const after = !slice.interactive
+      ? ", 按输出在后台派实现子代理"
+      : isBuiltInSession(slice)
+        ? "; 这个单独任务由本会话直接实现, 开工之前不写业务文件"
+        : "; 这是交互式切片, 开工后在本会话执行";
+    return `填写切片文件 ${slice.file} 的 "${partSpec(spec, PARTS.plan).heading}" 段, 然后运行 ${command("slice start")}${after}.`;
   }
   if (slice.status === SLICE_STATUSES.running) {
     return runningAction(slice, facts, spec);
@@ -257,6 +273,9 @@ function runningAction(slice, facts, spec) {
   const statusTitle = sectionTitle(spec, SECTIONS.status);
   if (facts.resultStatus === spec.doneStatus) {
     return `运行 ${command("slice review")}, 按输出派验收子代理.`;
+  }
+  if (isBuiltInSession(slice)) {
+    return `继续单独任务 ${slice.id}: ${inSessionBuildStep(spec)}.`;
   }
   if (slice.interactive) {
     return `继续交互式切片 ${slice.id}: 在本会话按计划逐步做, 需要用户操作时直接说, 每确认一条结论立即写入 ${FINDINGS_DIRECTORY}/; 做完后填写 "${resultHeading}" 段, 把 "${statusTitle}" 改成 "${spec.doneStatus}", 再运行 ${command("slice review")}.`;

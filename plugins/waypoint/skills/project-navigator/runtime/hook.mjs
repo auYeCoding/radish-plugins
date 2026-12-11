@@ -5,7 +5,8 @@
  * 插件的 hook 在所有项目中都会触发; 项目中没有当前结构的状态文件, 或项目已卸载
  * 时, 本脚本立即结束, 不做任何事. 已初始化的项目中:
  *
- * - 工具调用前: 写入类工具按守卫的四条规则放行或拒绝.
+ * - 工具调用前: 写入类工具按守卫的四条规则放行或拒绝; 由编排会话直接实现的单独
+ *   任务在实现中时, 编排会话可以写业务文件.
  * - 用户发消息时与会话开始时 (含恢复与上下文压缩后): 向编排会话注入位置与
  *   下一动作.
  *
@@ -32,8 +33,8 @@ import {
   readTranscript,
 } from "./lib/orchestrator-marker.mjs";
 import { COMMAND_NAME, findWorktreeRoot } from "./lib/paths.mjs";
-import { activeSlice } from "./lib/roadmap.mjs";
-import { INIT_ACTIVE, readState } from "./lib/state.mjs";
+import { activeSlice, isBuiltInSession } from "./lib/roadmap.mjs";
+import { INIT_ACTIVE, SLICE_STATUSES, readState } from "./lib/state.mjs";
 
 /**
  * 会话开始事件中表示上下文压缩之后的来源值.
@@ -58,7 +59,7 @@ const PRE_TOOL_EVENT = "PreToolUse";
  * @type {string}
  */
 const REMINDER_RULES =
-  "规则: 编排会话不写业务代码; 状态只用插件命令修改; 用户提问时只答所问, 第一句就是答案, 不附建议与下一步; 回复默认一到三句, 不写小标题, 表格只用于多行多列的对比; 与完成标准有关而没有解决的问题登记进遗留问题文件, 在本切片解决或由用户决定不处理; 结论文件只写标准用得到的结论, 目标用不到的细节不登记, 不补测; 新想法记进待办, 不顺手做.";
+  "规则: 编排会话不写业务代码, 只有由编排会话直接实现的单独任务在实现中时例外; 状态只用插件命令修改; 用户提问时只答所问, 第一句就是答案, 不附建议与下一步; 回复默认一到三句, 不写小标题, 表格只用于多行多列的对比; 与完成标准有关而没有解决的问题登记进遗留问题文件, 在本切片解决或由用户决定不处理; 结论文件只写标准用得到的结论, 目标用不到的细节不登记, 不补测; 新想法记进待办, 不顺手做.";
 
 /**
  * 读取事件, 分发处理, 输出结果.
@@ -136,13 +137,18 @@ function handlePreToolUse(input, projectRoot, state, isOrchestrator) {
   if (!WRITE_TOOLS.includes(String(input.tool_name ?? ""))) {
     return undefined;
   }
+  const active = activeSlice(state)?.slice;
   const decision = decideWrite({
     projectRoot,
     toolInput: input.tool_input ?? {},
     isSubagent: typeof input.agent_id === "string",
     agentType:
       typeof input.agent_type === "string" ? input.agent_type : undefined,
-    sliceFile: activeSlice(state)?.slice.file ?? null,
+    sliceFile: active?.file ?? null,
+    isOrchestratorImplementing:
+      active !== undefined &&
+      isBuiltInSession(active) &&
+      active.status === SLICE_STATUSES.running,
     isOrchestrator,
   });
   return decision.decision === "deny"

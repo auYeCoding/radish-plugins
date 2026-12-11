@@ -63,7 +63,8 @@ export function planSlice(state, id, file) {
 }
 
 /**
- * 建一个单独任务并开始写计划: 它不属于任何里程, 编号与切片共用一个序列.
+ * 建一个单独任务并开始写计划: 它不属于任何里程, 编号与切片共用一个序列. 草稿没有
+ * 写 `interactive` 时, 任务由编排会话直接做.
  *
  * @param {NavigatorState} state 状态.
  * @param {{name: unknown, kind?: unknown, interactive?: unknown}} draft 任务草稿.
@@ -84,7 +85,7 @@ export function planTask(state, draft, fileFor) {
   requireSkeletonDone(state, undefined);
   const { id, next } = allocateNumber(state.next, "slice");
   const task = {
-    ...createSliceEntry(draft, id),
+    ...createSliceEntry(draft, id, { isTask: true }),
     status: SLICE_STATUSES.planned,
     file: fileFor(id),
   };

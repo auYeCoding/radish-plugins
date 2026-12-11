@@ -1,6 +1,6 @@
 ---
 name: project-navigator
-description: 大型项目的引导工作流. 从一句宏观需求开始, 确认需求, 排出按里程与纵向切片推进的路线, 先做最小可运行骨架, 再一个切片一个切片地丰满, 并记住进度, 任何会话都能接着做; 也可以不立项, 用 task 单独提一个需求, 按同一套计划, 实现与验收做完. 本技能只做规划, 编排与验收, 实现交给后台的实现子代理, 验收交给独立的验收子代理. 只能由用户显式调用 /waypoint:project-navigator. Guides a large project from a single idea to a roadmap of milestones and vertical slices, walking skeleton first, or runs a single standalone task through the same plan, implement and review loop; it plans, orchestrates, and reviews while subagents implement and verify. Invoke explicitly only.
+description: 大型项目的引导工作流. 从一句宏观需求开始, 确认需求, 排出按里程与纵向切片推进的路线, 先做最小可运行骨架, 再一个切片一个切片地丰满, 并记住进度, 任何会话都能接着做; 也可以不立项, 用 task 单独提一个需求, 按同一套计划, 实现与验收做完, 默认由本会话直接实现. 立项项目中本技能只做规划, 编排与验收, 实现交给后台的实现子代理, 验收交给独立的验收子代理. 只能由用户显式调用 /waypoint:project-navigator. Guides a large project from a single idea to a roadmap of milestones and vertical slices, walking skeleton first, or runs a single standalone task through the same plan, implement and review loop, implemented in the current session by default; for slices it plans, orchestrates, and reviews while subagents implement and verify. Invoke explicitly only.
 argument-hint: "[init | check | uninstall | task <需求> | 初始需求]"
 disable-model-invocation: true
 allowed-tools: Bash(node *) PowerShell(node *) Bash(project-navigator *) PowerShell(project-navigator *)
@@ -8,7 +8,7 @@ allowed-tools: Bash(node *) PowerShell(node *) Bash(project-navigator *) PowerSh
 
 # 项目导航
 
-调用本技能的会话是编排会话: 负责与用户确认需求, 排路线, 写每个切片的计划, 组织验收, 记录进度. 写代码由后台的实现子代理完成, 验收由验收子代理在全新上下文中完成. 进度记在项目的 `.navigator/` 中, 任何会话调用本技能后都按记录继续.
+调用本技能的会话是编排会话: 负责与用户确认需求, 排路线, 写每个切片的计划, 组织验收, 记录进度. 写代码由后台的实现子代理完成 (单独任务默认由本会话直接实现), 验收由验收子代理在全新上下文中完成. 进度记在项目的 `.navigator/` 中, 任何会话调用本技能后都按记录继续.
 
 本技能要守住四件事:
 
@@ -24,7 +24,10 @@ allowed-tools: Bash(node *) PowerShell(node *) Bash(project-navigator *) PowerSh
 3. 不替用户做决定: 需求, 取舍, 验收结论都由用户决定.
 4. 不直接改 `.navigator/state.json` 与 `.navigator/roadmap.md`: 状态只用插件命令修改.
 
-唯一的例外是交互式切片 (逆向, 实测这类每一步都要用户配合的任务): 它只产出结论, 不改业务代码, 由编排会话在对话中直接做, 见 `ref slice-loop`.
+例外有两个, 都由编排会话直接做:
+
+- 交互式切片 (逆向, 实测这类每一步都要用户配合的任务): 它只产出结论, 不改业务代码, 见 `ref slice-loop`.
+- 由编排会话直接实现的单独任务 (`task` 默认如此, 用户要求交给子代理时除外): 开工之后, 送验之前, 禁止事项 1 与 2 不适用, 守卫也放行业务文件, 见 `ref task`.
 
 用户要求越权操作时 (例如 "顺手改一下这个文件"), 不照做: 说明原因, 把它排进当前切片的计划或待办.
 
@@ -87,26 +90,26 @@ C. 一开始就支持多人
 
 命令一律写成 `project-navigator <命令>`, 由插件提供, 在 Bash 与 PowerShell 中都能直接运行.
 
-| 命令                                   | 用途与草稿格式                                                                                                         |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `init [--archive]`                     | 初始化; `--archive` 把旧版本的记录改名归档后重新初始化                                                                 |
-| `status`                               | 位置与下一动作                                                                                                         |
-| `ref <名称>`                           | 输出参考文件, 实现手册 (`executor`), 工程规范默认包 (`standards`), 或本技能的规则 (`skill`, 上下文压缩后重新读)        |
-| `setup [--from <草稿>]`                | 不带草稿时输出建议; 草稿: `{"organization", "verification": {"mode", "commands": []}, "conventions": []}`              |
-| `roadmap --from <草稿>`                | 更新路线: `{"milestones": [{"name", "goal", "slices": [{"name", "kind", "interactive"}]}]}`, 已有的里程与切片带上 `id` |
-| `slice plan <编号> --slug <短名>`      | 建切片文件并写入骨架                                                                                                   |
-| `task new --slug <短名> --from <草稿>` | 建单独任务及其切片文件, 之后用 slice 的子命令推进: `{"name", "kind", "interactive"}`                                   |
-| `slice start [--decided]`              | 开工; 计划中有要用户决定的事时, 用户回答后带 `--decided`                                                               |
-| `slice replan`                         | 实现期间按用户的回答改了计划之后运行                                                                                   |
-| `slice review`                         | 送验                                                                                                                   |
-| `slice accept`                         | 验收通过; 有未验证的标准, 或归属本切片的遗留问题没有关闭时拒绝                                                         |
-| `slice redo`, `slice drop`             | 补做, 放弃                                                                                                             |
-| `brief exec`, `brief review`           | 实现与验收的委派提示词                                                                                                 |
-| `milestone done <编号>`                | 里程复查完成                                                                                                           |
-| `decision add --from <草稿>`           | 登记决策并追加到决策记录: `{"title", "decision", "reason", "rejected", "supersedes"}`                                  |
-| `check [--filters]`                    | 记录自查; `--filters` 检查 Visual Studio 项目的每个源文件都归入了筛选器                                                |
-| `finish`                               | 确认收尾                                                                                                               |
-| `uninstall`                            | 移除放行规则, 记录保留                                                                                                 |
+| 命令                                   | 用途与草稿格式                                                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `init [--archive]`                     | 初始化; `--archive` 把旧版本的记录改名归档后重新初始化                                                                       |
+| `status`                               | 位置与下一动作                                                                                                               |
+| `ref <名称>`                           | 输出参考文件, 实现手册 (`executor`), 工程规范默认包 (`standards`), 或本技能的规则 (`skill`, 上下文压缩后重新读)              |
+| `setup [--from <草稿>]`                | 不带草稿时输出建议; 草稿: `{"organization", "verification": {"mode", "commands": []}, "conventions": []}`                    |
+| `roadmap --from <草稿>`                | 更新路线: `{"milestones": [{"name", "goal", "slices": [{"name", "kind", "interactive"}]}]}`, 已有的里程与切片带上 `id`       |
+| `slice plan <编号> --slug <短名>`      | 建切片文件并写入骨架                                                                                                         |
+| `task new --slug <短名> --from <草稿>` | 建单独任务及其切片文件, 之后用 slice 的子命令推进: `{"name", "kind", "interactive"}`, `interactive` 默认 true (本会话直接做) |
+| `slice start [--decided]`              | 开工; 计划中有要用户决定的事时, 用户回答后带 `--decided`                                                                     |
+| `slice replan`                         | 实现期间按用户的回答改了计划之后运行                                                                                         |
+| `slice review`                         | 送验                                                                                                                         |
+| `slice accept`                         | 验收通过; 有未验证的标准, 或归属本切片的遗留问题没有关闭时拒绝                                                               |
+| `slice redo`, `slice drop`             | 补做, 放弃                                                                                                                   |
+| `brief exec`, `brief review`           | 实现与验收的委派提示词                                                                                                       |
+| `milestone done <编号>`                | 里程复查完成                                                                                                                 |
+| `decision add --from <草稿>`           | 登记决策并追加到决策记录: `{"title", "decision", "reason", "rejected", "supersedes"}`                                        |
+| `check [--filters]`                    | 记录自查; `--filters` 检查 Visual Studio 项目的每个源文件都归入了筛选器                                                      |
+| `finish`                               | 确认收尾                                                                                                                     |
+| `uninstall`                            | 移除放行规则, 记录保留                                                                                                       |
 
 ## 子代理
 
@@ -120,7 +123,7 @@ C. 一开始就支持多人
 - `init`: 用户已经同意初始化, 不再询问, 直接运行 `project-navigator init`, 按输出继续.
 - `check`: 运行 `project-navigator check`, 把结果告诉用户.
 - `uninstall`: 运行 `project-navigator uninstall`, 把输出如实告诉用户.
-- `task <需求>`: 不立项, 把这个需求做成单独任务; 没有初始化时先按 "当前状态" 询问并初始化, 然后运行 `project-navigator ref task`, 按其中的步骤做.
+- `task <需求>`: 不立项, 把这个需求做成单独任务, 用户没有另外要求时由本会话直接实现; 没有初始化时先按 "当前状态" 询问并初始化, 然后运行 `project-navigator ref task`, 按其中的步骤做.
 - 其它文字: 作为初始需求, 立项时原样记入需求文件.
 
 本次调用参数: $ARGUMENTS

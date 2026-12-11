@@ -130,6 +130,16 @@ export const SLICE_KIND_LABELS = Object.freeze({
 });
 
 /**
+ * 由编排会话直接做的切片的标注, 键为切片种类: 只产出结论的是交互式切片, 改代码
+ * 的只有单独任务可以这样做.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const IN_SESSION_LABELS = Object.freeze({
+  [SLICE_KINDS.build]: "编排会话直接实现",
+  [SLICE_KINDS.findings]: "交互式",
+});
+
+/**
  * 切片状态的取值.
  * @type {Readonly<{pending: string, planned: string, running: string, reviewing: string, done: string, dropped: string}>}
  */
@@ -174,7 +184,7 @@ export class StateConflictError extends Error {
  * @property {string} name 切片名称.
  * @property {string} kind 切片种类, 见 SLICE_KINDS.
  * @property {boolean} skeleton 是否为最小骨架.
- * @property {boolean} interactive 是否由用户正在对话的会话直接做.
+ * @property {boolean} interactive 是否由用户正在对话的会话 (编排会话) 直接做; 改代码的切片只有单独任务可以为 true.
  * @property {string} status 切片状态, 见 SLICE_STATUSES.
  * @property {string | null} file 切片文件的项目相对路径; 还没有写计划时为 null.
  */

@@ -32,6 +32,7 @@
 
 - 普通切片: `slice start` 之后, 用 Agent 工具在后台 (`run_in_background`) 派出 `waypoint:navigator-executor`, 提示词是 `project-navigator brief exec` 的输出原文. 然后告诉用户切片已开工, 结束本轮; 子代理结束时会自动通知.
 - 交互式切片: 不派子代理, 见下方 "交互式切片".
+- 由编排会话直接实现的单独任务: 不派子代理, 见 `ref task` 的 "本会话直接实现".
 
 ## 中途交回
 
