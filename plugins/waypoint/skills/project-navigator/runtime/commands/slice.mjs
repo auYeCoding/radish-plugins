@@ -20,7 +20,11 @@ import path from "node:path";
 
 import { writeFileAtomically } from "../lib/atomic-file.mjs";
 import { COMMIT_SKILL, SUBAGENT_TYPES } from "../lib/guard.mjs";
-import { command, narrowingStep } from "../lib/guidance.mjs";
+import {
+  command,
+  inSessionBuildStep,
+  narrowingStep,
+} from "../lib/guidance.mjs";
 import {
   ISSUE_STATUSES,
   describeIssues,
@@ -35,7 +39,12 @@ import {
   sliceFilePath,
 } from "../lib/paths.mjs";
 import { headCommit } from "../lib/repo.mjs";
-import { activeSlice, currentMilestone, isTask } from "../lib/roadmap.mjs";
+import {
+  activeSlice,
+  currentMilestone,
+  isBuiltInSession,
+  isTask,
+} from "../lib/roadmap.mjs";
 import {
   PARTS,
   SECTIONS,
@@ -63,7 +72,7 @@ import {
   reviewSlice,
   startSlice,
 } from "../lib/slice-flow.mjs";
-import { SLICE_KIND_LABELS } from "../lib/state.mjs";
+import { IN_SESSION_LABELS, SLICE_KIND_LABELS } from "../lib/state.mjs";
 import { WorkflowError } from "../lib/workflow-error.mjs";
 import { openProject, saveState } from "./support.mjs";
 
@@ -187,7 +196,7 @@ export function writePlanFile({ projectRoot, spec, next, origin, now }) {
         origin,
         `种类: ${SLICE_KIND_LABELS[slice.kind]}`,
         ...(slice.skeleton ? ["最小骨架"] : []),
-        ...(slice.interactive ? ["交互式"] : []),
+        ...(slice.interactive ? [IN_SESSION_LABELS[slice.kind]] : []),
       ].join("; "),
     }),
   );
@@ -250,7 +259,7 @@ function runSliceStart({ projectRoot, state, spec, values, now }) {
   saveState(projectRoot, next, now);
   return [
     `- 执行结果: ${next.lastAction}, 基准提交 ${baseCommit}`,
-    `- 下一动作: ${dispatchStep(slice)}`,
+    `- 下一动作: ${dispatchStep(slice, spec)}`,
   ];
 }
 
@@ -391,7 +400,7 @@ function runSliceRedo({ projectRoot, state, spec, now }) {
     `- 下一动作: ${
       slice.interactive
         ? `在本会话按 "${rework}" 继续做`
-        : `用 SendMessage 让原来的实现子代理按 "${rework}" 继续; 找不到它时, ${dispatchStep(slice)}`
+        : `用 SendMessage 让原来的实现子代理按 "${rework}" 继续; 找不到它时, ${dispatchStep(slice, spec)}`
     }`,
   ];
 }
@@ -444,12 +453,17 @@ function readActive(projectRoot, state, spec) {
 }
 
 /**
- * 写出开工之后由谁来做: 交互式切片在本会话做, 其余在后台派实现子代理.
+ * 写出开工之后由谁来做: 由编排会话直接实现的单独任务与交互式切片在本会话做,
+ * 其余在后台派实现子代理.
  *
  * @param {import("../lib/state.mjs").SliceState} slice 切片.
+ * @param {import("../lib/slice-file.mjs").SliceSpec} spec 切片文件规格.
  * @returns {string} 一步动作.
  */
-function dispatchStep(slice) {
+function dispatchStep(slice, spec) {
+  if (isBuiltInSession(slice)) {
+    return inSessionBuildStep(spec);
+  }
   if (slice.interactive) {
     return `这是交互式切片, 在本会话按计划逐步做: 需要用户操作时直接说, 每确认一条结论立即写入 ${FINDINGS_DIRECTORY}/; 做完后填写执行结果, 运行 ${command("slice review")}`;
   }

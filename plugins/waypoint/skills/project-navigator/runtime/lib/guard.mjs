@@ -4,7 +4,8 @@
  * 1. 任何会话与子代理都不能直接写状态文件与脚本生成的路线视图.
  * 2. 验收子代理不能写任何文件.
  * 3. 实现子代理在 `.navigator/` 下只能写进行中的切片文件与结论目录.
- * 4. 编排会话不能写 `.navigator/` 之外的文件.
+ * 4. 编排会话不能写 `.navigator/` 之外的文件. 例外: 由编排会话直接实现的单独任务
+ *    在实现中时, 规则 4 不生效.
  *
  * 命令行与其它工具不检查: 守卫只管不会误伤正常工作的几条边界, 其余靠技能规则.
  * 本模块只做判定, 是否为编排会话由调用方通过注入的函数判断 (需要读转录).
@@ -68,7 +69,7 @@ const EXECUTOR_REASON = `${NAVIGATOR_DIRECTORY}/ 下只能写进行中的切片�
  * 编排会话写业务文件时的拒绝理由.
  * @type {string}
  */
-const ORCHESTRATOR_REASON = `编排会话只写 ${NAVIGATOR_DIRECTORY}/ 下的编排记录, 不写业务代码与项目配置; 需要改动时排进切片, 交给实现子代理.`;
+const ORCHESTRATOR_REASON = `编排会话只写 ${NAVIGATOR_DIRECTORY}/ 下的编排记录, 不写业务代码与项目配置; 需要改动时排进切片, 交给实现子代理. 由编排会话直接实现的单独任务只在开工之后, 送验之前可以写.`;
 
 /**
  * @typedef {object} WriteRequest 一次写入的判定输入.
@@ -77,6 +78,7 @@ const ORCHESTRATOR_REASON = `编排会话只写 ${NAVIGATOR_DIRECTORY}/ 下的�
  * @property {boolean} isSubagent 调用是否来自子代理.
  * @property {string | undefined} agentType 子代理类型.
  * @property {string | null} sliceFile 进行中的切片文件的项目相对路径; 没有时为 null.
+ * @property {boolean} isOrchestratorImplementing 由编排会话直接实现的单独任务是否在实现中; 是时规则 4 不生效.
  * @property {() => boolean} isOrchestrator 判断主会话是否为编排会话; 只在需要时调用.
  */
 
@@ -113,7 +115,7 @@ export function decideWrite(request) {
       ? allow()
       : deny(EXECUTOR_REASON);
   }
-  if (request.isSubagent || isRecord) {
+  if (request.isSubagent || isRecord || request.isOrchestratorImplementing) {
     return allow();
   }
   return request.isOrchestrator() ? deny(ORCHESTRATOR_REASON) : allow();

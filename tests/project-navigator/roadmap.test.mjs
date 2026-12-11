@@ -16,6 +16,7 @@ import {
   currentMilestone,
   findSlice,
   finishProject,
+  isBuiltInSession,
 } from "../../plugins/waypoint/skills/project-navigator/runtime/lib/roadmap.mjs";
 import {
   acceptSlice,
@@ -106,7 +107,7 @@ test("状态: 结构 6 读取时升级为当前结构, 更早的结构原样返�
   assert.equal(upgradeState(older), older);
 });
 
-test("单独任务: 与切片共用编号, 不进里程, 同一时间只做一件事", () => {
+test("单独任务: 与切片共用编号, 不进里程, 默认由编排会话直接实现, 同一时间只做一件事", () => {
   const fileFor = (/** @type {string} */ id) => `slices/${id}.md`;
   assert.throws(
     () =>
@@ -124,11 +125,12 @@ test("单独任务: 与切片共用编号, 不进里程, 同一时间只做一�
       name: "甲",
       kind: "build",
       skeleton: false,
-      interactive: false,
+      interactive: true,
       status: "planned",
       file: "slices/0001.md",
     },
   ]);
+  assert.equal(isBuiltInSession(planned.tasks[0]), true);
   assert.deepEqual(planned.milestones, []);
   assert.equal(planned.next.slice, 2);
   assert.equal(findSlice(planned, "0001")?.milestone, undefined);
@@ -136,8 +138,23 @@ test("单独任务: 与切片共用编号, 不进里程, 同一时间只做一�
     () => planTask(planned, { name: "乙" }, fileFor),
     /单独任务 0001 还在进行/u,
   );
+  const delegated = planTask(
+    readyState(),
+    { name: "乙", interactive: false },
+    fileFor,
+  );
+  assert.equal(isBuiltInSession(delegated.tasks[0]), false);
   assert.throws(
-    () => planTask(readyState(), { name: "乙", interactive: true }, fileFor),
+    () =>
+      applyRoadmap(readyState(), {
+        milestones: [
+          {
+            name: "甲",
+            goal: "乙",
+            slices: [{ name: "丙", interactive: true }],
+          },
+        ],
+      }),
     /不能是交互式/u,
   );
   const done = acceptSlice(

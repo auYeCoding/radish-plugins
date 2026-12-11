@@ -410,7 +410,7 @@ test("流程: 交互式切片在编排会话中做, 之后里程复查与收尾"
     assert.doesNotMatch(skeleton, /### 模块安排|### 接线证据|### 结构核对/u);
     fillSections(root, file, FINDINGS_PLAN);
     assert.match(ok(runner, ["slice", "start"]), /在本会话/u);
-    assert.match(refused(runner, ["brief", "exec"]), /交互式切片/u);
+    assert.match(refused(runner, ["brief", "exec"]), /"交互式"/u);
     assert.match(
       line(ok(runner, ["status"]), "下一动作"),
       /继续交互式切片 0002/u,
@@ -653,6 +653,9 @@ test("流程: 守卫按四条规则放行与拒绝", () => {
       write(path.join(root, "src/main.js"), { transcript_path: other.path }),
       undefined,
     );
+    fillSections(root, ".navigator/slices/0001-skeleton.md", BUILD_PLAN);
+    ok(runner, ["slice", "start"]);
+    assert.equal(write(path.join(root, "src/main.js")), "deny");
     assert.equal(
       runner.hook({
         hook_event_name: "PreToolUse",
@@ -764,12 +767,15 @@ test("流程: 用筛选器分模块的项目, 验收提示词带筛选器检查�
   }
 });
 
-test("流程: 不立项的单独任务走完计划, 实现, 验收与通过, 之后等待新需求", () => {
+test("流程: 不立项, 交给实现子代理的单独任务走完计划, 实现, 验收与通过, 之后等待新需求", () => {
   const { root, cleanup } = createTemporaryRepository();
   const orchestrator = writeTranscript(root, true);
   try {
     const runner = initializeProject(root);
-    const draft = writeDraft(root, "task.json", { name: "打印问候" });
+    const draft = writeDraft(root, "task.json", {
+      name: "打印问候",
+      interactive: false,
+    });
     const create = ["task", "new", "--slug", "greet", "--from", draft];
     assert.match(line(ok(runner, ["status"]), "下一动作"), /ref task/u);
     assert.match(refused(runner, create), /请先运行 setup/u);
@@ -811,6 +817,15 @@ test("流程: 不立项的单独任务走完计划, 实现, 验收与通过, 之
       agent_type: "waypoint:navigator-executor",
     }).output;
     assert.equal(executorWrite, undefined);
+    assert.equal(
+      runner.hook({
+        hook_event_name: "PreToolUse",
+        tool_name: "Write",
+        tool_input: { file_path: path.join(root, "src/main.js") },
+        transcript_path: orchestrator.path,
+      }).output?.hookSpecificOutput.permissionDecision,
+      "deny",
+    );
     fillSections(root, file, BUILD_RESULT);
     ok(runner, ["slice", "review"]);
     fillSections(root, file, {
@@ -858,6 +873,97 @@ test("流程: 不立项的单独任务走完计划, 实现, 验收与通过, 之
   }
 });
 
+test("流程: 单独任务默认由编排会话直接实现, 守卫只在实现中放行它写业务文件", () => {
+  const { root, cleanup } = createTemporaryRepository();
+  const orchestrator = writeTranscript(root, true);
+  try {
+    const runner = initializeProject(root);
+    ok(runner, [
+      "setup",
+      "--from",
+      writeDraft(root, "setup.json", DEFAULT_SETTINGS),
+    ]);
+    const file = ".navigator/slices/0001-greet.md";
+    const source = path.join(root, "src/main.js");
+    const write = (filePath) =>
+      runner.hook({
+        hook_event_name: "PreToolUse",
+        tool_name: "Write",
+        tool_input: { file_path: filePath },
+        transcript_path: orchestrator.path,
+      }).output?.hookSpecificOutput.permissionDecision;
+    ok(runner, [
+      "task",
+      "new",
+      "--slug",
+      "greet",
+      "--from",
+      writeDraft(root, "task.json", { name: "打印问候" }),
+    ]);
+    assert.match(
+      readFileSync(path.join(root, file), "utf8"),
+      /单独任务; 种类: 改代码; 编排会话直接实现/u,
+    );
+    assert.match(
+      line(ok(runner, ["status"]), "下一动作"),
+      /由本会话直接实现, 开工之前不写业务文件/u,
+    );
+    assert.equal(write(source), "deny");
+
+    fillSections(root, file, BUILD_PLAN);
+    assert.match(
+      line(ok(runner, ["slice", "start"]), "下一动作"),
+      /由本会话直接实现: 先运行 `project-navigator ref executor`/u,
+    );
+    assert.match(refused(runner, ["brief", "exec"]), /编排会话直接实现/u);
+    assert.match(
+      line(ok(runner, ["status"]), "下一动作"),
+      /^继续单独任务 0001: /u,
+    );
+    assert.equal(write(source), undefined);
+    assert.equal(write(path.join(root, ".navigator/state.json")), "deny");
+    assert.match(
+      runner.hook({
+        hook_event_name: "UserPromptSubmit",
+        prompt: "继续",
+        transcript_path: orchestrator.path,
+      }).output?.hookSpecificOutput.additionalContext,
+      /由编排会话直接实现的单独任务在实现中时例外/u,
+    );
+
+    fillSections(root, file, BUILD_RESULT);
+    ok(runner, ["slice", "review"]);
+    assert.equal(write(source), "deny");
+    fillSections(root, file, {
+      标准核对: verdictTable("不通过"),
+      ...reviewRest(true),
+      用户结论: "A, 补做.",
+    });
+    fillSections(root, file, { 补做: "补上句号." });
+    assert.match(
+      line(ok(runner, ["slice", "redo"]), "下一动作"),
+      /在本会话按 "补做" 继续做/u,
+    );
+    assert.equal(write(source), undefined);
+    fillSections(root, file, { 执行状态: "完成" });
+    ok(runner, ["slice", "review"]);
+    fillSections(root, file, {
+      标准核对: verdictTable("通过"),
+      ...reviewRest(true),
+      用户结论: "A, 通过并提交.",
+    });
+    ok(runner, ["slice", "accept"]);
+    assert.equal(write(source), "deny");
+    assert.match(
+      readFileSync(path.join(root, ".navigator/roadmap.md"), "utf8"),
+      /- \[x\] 0001 打印问候 \(编排会话直接实现\)/u,
+    );
+  } finally {
+    orchestrator.cleanup();
+    cleanup();
+  }
+});
+
 test("流程: 立项项目中, 骨架通过之后才能提单独任务, 任务结束后回到路线", () => {
   const { root, cleanup } = createTemporaryRepository();
   try {
@@ -888,7 +994,7 @@ test("流程: 立项项目中, 骨架通过之后才能提单独任务, 任务�
     );
     assert.match(
       readFileSync(path.join(root, ".navigator/roadmap.md"), "utf8"),
-      /- \[ \] 0004 修正提示文字 \(已放弃\)/u,
+      /- \[ \] 0004 修正提示文字 \(编排会话直接实现, 已放弃\)/u,
     );
   } finally {
     cleanup();

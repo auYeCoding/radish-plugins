@@ -153,14 +153,28 @@ export function patchSlice(state, id, patch) {
 }
 
 /**
- * 按草稿生成一个还没有开始的切片: 校验名称, 种类与是否交互式.
+ * 判断切片是否为编排会话直接实现的改代码切片. 只有单独任务可以这样做.
+ *
+ * @param {SliceState} slice 切片.
+ * @returns {boolean} 是改代码的切片, 且由编排会话直接做时返回 true.
+ */
+export function isBuiltInSession(slice) {
+  return slice.interactive && slice.kind === SLICE_KINDS.build;
+}
+
+/**
+ * 按草稿生成一个还没有开始的切片: 校验名称, 种类与是否由编排会话直接做.
+ *
+ * 路线中的切片: 只产出结论的默认交互式, 改代码的不能交互式. 单独任务: 默认由
+ * 编排会话直接做, 改代码的也可以; 草稿写 `"interactive": false` 时交给实现子代理.
  *
  * @param {{name: unknown, kind?: unknown, interactive?: unknown}} draft 草稿中的切片.
  * @param {string} id 切片编号.
+ * @param {{isTask?: boolean}} [options] 是否为单独任务, 默认不是.
  * @returns {SliceState} 切片.
- * @throws {WorkflowError} 名称为空, 种类不合法, 或改代码的切片被标为交互式时.
+ * @throws {WorkflowError} 名称为空, 种类不合法, 或路线中改代码的切片被标为交互式时.
  */
-export function createSliceEntry(draft, id) {
+export function createSliceEntry(draft, id, { isTask = false } = {}) {
   const name = requireText(draft.name, "切片名称");
   const kind = requireLabel(
     draft.kind ?? SLICE_KINDS.build,
@@ -170,8 +184,8 @@ export function createSliceEntry(draft, id) {
   const isInteractive =
     typeof draft.interactive === "boolean"
       ? draft.interactive
-      : kind === SLICE_KINDS.findings;
-  if (isInteractive && kind === SLICE_KINDS.build) {
+      : isTask || kind === SLICE_KINDS.findings;
+  if (isInteractive && kind === SLICE_KINDS.build && !isTask) {
     throw new WorkflowError(
       `切片 "${name}": 改代码的切片不能是交互式, 需要用户亲手验证的部分放在验收之后.`,
     );

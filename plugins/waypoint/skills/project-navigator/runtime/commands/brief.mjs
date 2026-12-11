@@ -15,7 +15,11 @@ import {
   loadSliceSpec,
   readArchivedConfirmations,
 } from "../lib/slice-file.mjs";
-import { SLICE_STATUSES, SLICE_STATUS_LABELS } from "../lib/state.mjs";
+import {
+  IN_SESSION_LABELS,
+  SLICE_STATUSES,
+  SLICE_STATUS_LABELS,
+} from "../lib/state.mjs";
 import { WorkflowError } from "../lib/workflow-error.mjs";
 import { openProject } from "./support.mjs";
 
@@ -84,7 +88,7 @@ export function runBrief({ positionals, cwd }) {
   }
   if (slice.interactive) {
     throw new WorkflowError(
-      `切片 ${slice.id} 是交互式切片, 在本会话执行, 不派实现子代理.`,
+      `切片 ${slice.id} 标为 "${IN_SESSION_LABELS[slice.kind]}", 在本会话执行, 不派实现子代理.`,
     );
   }
   return buildExecutorBrief(context).split("\n");

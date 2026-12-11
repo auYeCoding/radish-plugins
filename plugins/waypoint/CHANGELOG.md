@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `project-navigator`: a standalone task (`/waypoint:project-navigator task <requirement>`) is now implemented by the current session by default, instead of a background executor subagent. After `slice start` and before `slice review`, the guard lets the orchestrator session write business files, and it asks you directly when it needs an answer; the plan, independent review, and commit stay the same, and the guard applies again once the task is sent for review. To hand a task to the executor subagent as before, say so in the requirement; the task draft then sets `"interactive": false`. Tasks created by 2.4.0 keep using the subagent.
+
 ## [2.4.0] - 2026-12-10
 
 ### Added

@@ -5,6 +5,7 @@
  */
 
 import {
+  IN_SESSION_LABELS,
   MILESTONE_LABELS,
   SLICE_KINDS,
   SLICE_STATUSES,
@@ -78,7 +79,7 @@ function sliceLine(slice) {
   const marks = [
     ...(slice.skeleton ? ["最小骨架"] : []),
     ...(slice.kind === SLICE_KINDS.findings ? ["只产出结论"] : []),
-    ...(slice.interactive ? ["交互式"] : []),
+    ...(slice.interactive ? [IN_SESSION_LABELS[slice.kind]] : []),
     ...(slice.status === SLICE_STATUSES.pending ||
     slice.status === SLICE_STATUSES.done
       ? []
