@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-11
+
 ### Changed
 
 - `project-navigator`: a standalone task (`/waypoint:project-navigator task <requirement>`) is now implemented by the current session by default, instead of a background executor subagent. After `slice start` and before `slice review`, the guard lets the orchestrator session write business files, and it asks you directly when it needs an answer; the plan, independent review, and commit stay the same, and the guard applies again once the task is sent for review. To hand a task to the executor subagent as before, say so in the requirement; the task draft then sets `"interactive": false`. Tasks created by 2.4.0 keep using the subagent.
@@ -405,7 +407,8 @@ This release reworks `project-navigator` and is not compatible with projects ini
 - `repo-init` skill: initializes a Git repository with fully commented `.gitignore`, `.editorconfig`, and `.gitattributes` files based on the detected stack, and asks for confirmation of the tracked files.
 - Detailed guides for each skill in Simplified Chinese and English, under `docs/`.
 
-[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.4.0...HEAD
+[Unreleased]: https://github.com/auYeCoding/radish-plugins/compare/waypoint--v2.5.0...HEAD
+[2.5.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.5.0
 [2.4.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.4.0
 [2.3.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.3.0
 [2.2.0]: https://github.com/auYeCoding/radish-plugins/releases/tag/waypoint--v2.2.0
